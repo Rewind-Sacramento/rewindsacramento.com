@@ -6,8 +6,8 @@ pagination:
   alias: tape
 permalink: "/tapes/{{ tape.id }}/"
 eleventyComputed:
-  title: "{{ tape.title }}"
-  description: "{{ tape.description }}"
+  title: "{{ tape.title | safe }}"
+  description: "{{ tape.description | safe }}"
 ---
 {%- set iaUrl = "https://archive.org/details/" + tape.ia_identifier -%}
 <article class="tape">

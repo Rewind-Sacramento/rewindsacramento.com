@@ -35,6 +35,17 @@ for (const k of Object.keys(cat)) if (!TOP.includes(k)) fail(`unknown top-level 
 if (cat.schema !== 1) fail(`unexpected schema ${cat.schema}`);
 for (const k of Object.keys(cat.totals || {})) if (!TOTALS.includes(k)) fail(`unknown totals key "${k}"`);
 if (!Array.isArray(cat.tapes) || cat.tapes.length === 0) fail('no tapes');
+const isCount = n => Number.isInteger(n) && n >= 0;
+const tot = cat.totals || {};
+if (!isCount(tot.all) || !isCount(tot.published)) fail('totals.all/published should be counts');
+for (const g of ['by_type', 'by_format']) {
+  for (const [k, v] of Object.entries(tot[g] || {})) {
+    if (typeof v !== 'object' || Object.keys(v).some(x => x !== 'all' && x !== 'published') ||
+        !isCount(v.all) || !isCount(v.published)) fail(`totals.${g}.${k} should be {all, published} counts`);
+  }
+}
+for (const [k, v] of Object.entries(tot.by_stage || {})) if (!isCount(v)) fail(`totals.by_stage.${k} should be a count`);
+if (Array.isArray(cat.tapes) && tot.published !== cat.tapes.length) fail('totals.published does not match the tape count');
 
 const seen = new Set();
 for (const t of cat.tapes || []) {
@@ -54,6 +65,7 @@ for (const t of cat.tapes || []) {
     const keys = Object.keys(y);
     if (keys.some(k => k !== 'url' && k !== 'label')) fail(`${id}: unknown YouTube link key`);
     if (!/^https:\/\/(youtu\.be|(www\.)?youtube\.com)\//.test(y.url || '')) fail(`${id}: bad YouTube URL`);
+    if (typeof y.label !== 'string') fail(`${id}: YouTube label should be a string`);
   }
   if (t.type !== 'off-air' && (t.youtube || []).length) fail(`${id}: YouTube link on a non-off-air tape`);
 }
