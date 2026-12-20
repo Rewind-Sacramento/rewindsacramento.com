@@ -42,6 +42,8 @@
   function createPlayer(video, opts) {
     let timer = null;
     let key = null;            // the entry the <video> holds
+    let current = null;        // ... and the entry itself
+    let blocked = false;       // the browser refused to play even muted: wait for a play event
     let troubleUntil = 0;
     let lastPos = -1, lastMove = 0;
     let error = '';
@@ -51,42 +53,59 @@
 
     function unload() {
       key = null;
+      current = null;
       if (video.getAttribute('src')) { video.removeAttribute('src'); video.load(); }
     }
 
     function load(e) {
-      key = e.start + ':' + e.id;
+      key = e.start + ':' + e.id + ':' + e.file;
+      current = e;
       lastPos = -1; lastMove = Date.now();
       video.preload = 'auto';            // with preload="none" the metadata never arrives
       video.src = videoUrl(e);
       video.load();
-      video.addEventListener('loadedmetadata', function seek() {
-        if (key !== e.start + ':' + e.id) return;
-        video.currentTime = Math.max(0, Math.min(clock() - e.start, (video.duration || Infinity) - 1));
-        play();
-      }, { once: true });
+    }
+
+    // One listener for the player's life: seek into whatever entry is loaded.
+    function onMetadata() {
+      if (!current) return;
+      video.currentTime = Math.max(0, Math.min(clock() - current.start, (video.duration || Infinity) - 1));
+      play();
     }
 
     function play() {
+      if (blocked) return;
       const p = video.play();
       if (p && p.catch) p.catch(err => {
-        // Autoplay with sound refused: play muted rather than not at all.
-        if (err && err.name === 'NotAllowedError' && !video.muted) {
+        if (!err || err.name !== 'NotAllowedError') return;
+        if (!video.muted) {
+          // Autoplay with sound refused: play muted rather than not at all.
           video.muted = true;
           if (opts.onMutedByBrowser) opts.onMutedByBrowser();
-          video.play().catch(() => {});
+          video.play().catch(e2 => { if (e2 && e2.name === 'NotAllowedError') block(); });
+        } else {
+          block();
         }
       });
     }
+
+    // Even muted autoplay refused (data saver, low power): stop seeking and
+    // retrying until the viewer starts it (a play event clears this).
+    function block() {
+      blocked = true;
+      if (opts.onBlocked) opts.onBlocked();
+    }
+    function onPlay() { blocked = false; lastMove = Date.now(); }
 
     function tick() {
       const t = clock();
       const { now, next } = locate(opts.getEntries(), t);
       if (Date.now() < troubleUntil) { emit('trouble', now, next); return; }
       if (!now) { unload(); emit(next ? 'break' : 'off', null, next); return; }
-      if (key !== now.start + ':' + now.id) { error = ''; load(now); emit('playing', now, next); return; }
+      if (key !== now.start + ':' + now.id + ':' + now.file) { error = ''; load(now); emit('playing', now, next); return; }
 
       if (video.ended) { emit('break', null, next); return; }   // video shorter than its slot
+      if (blocked) { lastMove = Date.now(); emit('playing', now, next); return; }
       if (video.readyState >= 1 && !video.seeking) {
         const want = t - now.start;
         if (Math.abs(video.currentTime - want) > MAX_DRIFT && want < (video.duration || Infinity)) video.currentTime = want;
@@ -111,6 +130,8 @@
         if (timer) return;
         video.addEventListener('error', onError);
         video.addEventListener('ended', tick);
+        video.addEventListener('loadedmetadata', onMetadata);
+        video.addEventListener('play', onPlay);
         tick();
         timer = setInterval(tick, TICK_MS);
       },
@@ -118,7 +139,10 @@
         clearInterval(timer); timer = null;
         video.removeEventListener('error', onError);
         video.removeEventListener('ended', tick);
+        video.removeEventListener('loadedmetadata', onMetadata);
+        video.removeEventListener('play', onPlay);
         troubleUntil = 0;
+        blocked = false;
         unload();
       },
       tick

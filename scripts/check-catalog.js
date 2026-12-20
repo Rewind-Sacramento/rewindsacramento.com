@@ -32,8 +32,8 @@ const TAPE = {
   digitized: ['string'], ia_identifier: ['string'], youtube: ['array']
 };
 // Optional fields: may be missing (older catalogs), but if present must be valid.
-// video: the MP4 on IA that the channel plays, and its length in seconds.
-const OPTIONAL = { video: ['object|null'] };
+// video: the MP4s on IA that Rewind TV plays, as parts in order, with lengths in seconds.
+const OPTIONAL = { video: ['array|null'] };
 const VIDEO_FILE = /^[A-Za-z0-9._()\- ]+(?:\/[A-Za-z0-9._()\- ]+)*\.mp4$/;
 // Only the video URL forms the site knows how to embed.
 const YOUTUBE_URL = /^https:\/\/(?:youtu\.be\/[A-Za-z0-9_-]{11}(?:\?t=\d+s?)?|(?:www\.)?youtube\.com\/(?:watch\?v=[A-Za-z0-9_-]{11}(?:&t=\d+s?)?|(?:embed|live|shorts)\/[A-Za-z0-9_-]{11}))$/;
@@ -107,9 +107,9 @@ for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
     for (const s of t.stations) if (typeof s !== 'string' || !s || s.length > 60) fail(`${id}: bad station`);
   }
   if (own(t, 'video') && t.video !== null) {
-    const v = t.video;
-    if (!isObj(v) || Object.keys(v).some(k => k !== 'file' && k !== 'seconds')) fail(`${id}: bad video entry`);
-    else {
+    if (!Array.isArray(t.video) || t.video.length < 1 || t.video.length > 20) fail(`${id}: video should be a list of 1 to 20 parts`);
+    else for (const v of t.video) {
+      if (!isObj(v) || Object.keys(v).some(k => k !== 'file' && k !== 'seconds')) { fail(`${id}: bad video part`); continue; }
       if (typeof v.file !== 'string' || v.file.length > 300 || !VIDEO_FILE.test(v.file) || v.file.includes('..')) fail(`${id}: bad video file`);
       if (typeof v.seconds !== 'number' || !(v.seconds >= 60 && v.seconds <= 12 * 3600)) fail(`${id}: bad video length`);
     }

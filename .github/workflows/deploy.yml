@@ -32,6 +32,11 @@ on:
     # 11:40 UTC = 3:40 AM PST / 4:40 AM PDT, after bishop's 3:15 AM sync
     - cron: '40 11 * * *'
   workflow_dispatch:
+    inputs:
+      reset_schedule:
+        description: Start Rewind TV's schedule over instead of extending the live one
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -91,21 +96,37 @@ jobs:
 
       # Rewind TV's schedule is extended from the one that is live, never
       # redrawn (scripts/schedule.mjs), so viewers' copies stay right. No
-      # published schedule yet (404) starts a new one; any other failure to
-      # fetch it fails the run rather than restart the schedule by mistake.
+      # published schedule yet (404) starts a new one, as does running the
+      # workflow by hand with reset_schedule. Any other failure (an error, a
+      # timeout, a cut-off download) fails the run, and the build itself
+      # fails if the file isn't a schedule it can extend.
       - name: Get the published Rewind TV schedule
+        id: schedule
         if: steps.catalog.outputs.present == 'true'
         env:
           SCHEDULE_URL: https://rewindsacramento.com/channel/schedule.json
+          RESET: ${{ inputs.reset_schedule == true }}
         run: |
+          if [ "$RESET" = "true" ]; then
+            echo "::notice::Starting Rewind TV's schedule over (reset_schedule)."
+            echo "file=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           set +e
           code=$(curl -sS -o prev-schedule.json -w '%{http_code}' --max-time 30 --max-filesize 5000000 "$SCHEDULE_URL")
+          rc=$?
           set -e
-          case "$code" in
-            200) echo "Extending the published schedule." ;;
-            404) rm -f prev-schedule.json; echo "::notice::No published schedule yet, so a new one starts." ;;
-            *) echo "::error::Couldn't fetch the published schedule (HTTP $code)."; exit 1 ;;
-          esac
+          if [ "$rc" -eq 0 ] && [ "$code" = "200" ]; then
+            echo "Extending the published schedule."
+            echo "file=prev-schedule.json" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 0 ] && [ "$code" = "404" ]; then
+            rm -f prev-schedule.json
+            echo "::notice::No published schedule yet, so a new one starts."
+            echo "file=" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Couldn't fetch the published schedule (curl exit $rc, HTTP $code)."
+            exit 1
+          fi
 
       - name: Check the catalog and build
         if: steps.catalog.outputs.present == 'true'
@@ -113,7 +134,7 @@ jobs:
           # "/rewindsacramento.com" on github.io, empty once the custom domain is set
           PATH_PREFIX: ${{ steps.pages.outputs.base_path }}
           CATALOG_COMMIT: ${{ steps.catalog.outputs.commit }}
-          PREV_SCHEDULE: prev-schedule.json
+          PREV_SCHEDULE: ${{ steps.schedule.outputs.file }}
         run: npm run build
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

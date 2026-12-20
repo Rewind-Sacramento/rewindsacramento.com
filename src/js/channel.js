@@ -27,12 +27,14 @@
     return d.toDateString() === today.toDateString() ? '' : d.toLocaleDateString([], { weekday: 'short' }) + ' ';
   };
 
+  const titleOf = e => e.title + (e.parts > 1 ? ` (part ${e.part} of ${e.parts})` : '');
+
   // "Title" linked to the tape page, plus a time line. Built with DOM nodes, never HTML.
   function describe(el, e, when) {
     el.replaceChildren();
     if (!e) { el.textContent = '—'; return; }
     const a = document.createElement('a');
-    a.textContent = e.title;
+    a.textContent = titleOf(e);
     if (ID.test(e.id)) a.href = TAPES + e.id + '/';
     const small = document.createElement('span');
     small.className = 'row-meta';
@@ -49,7 +51,7 @@
       t.className = 'later-time';
       t.textContent = day(e.start) + time(e.start);
       const a = document.createElement('a');
-      a.textContent = e.title;
+      a.textContent = titleOf(e);
       if (ID.test(e.id)) a.href = TAPES + e.id + '/';
       li.append(t, a);
       return li;
@@ -77,7 +79,7 @@
       const res = await fetch(SCHEDULE, { cache: 'no-cache' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      if (data && Array.isArray(data.entries)) { entries = data.entries; loaded = true; lastKey = ''; }
+      if (data && data.schema === 1 && Array.isArray(data.entries)) { entries = data.entries; loaded = true; lastKey = ''; }
     } catch (e) {
       if (!loaded) { cardText.textContent = 'The schedule could not be loaded. Try reloading the page.'; card.hidden = false; }
     }
@@ -86,7 +88,8 @@
   const player = RewindChannel.createPlayer(video, {
     getEntries: () => entries,
     onState,
-    onMutedByBrowser: () => { sound.textContent = 'Turn sound on'; }
+    onMutedByBrowser: () => { sound.textContent = 'Turn sound on'; sound.setAttribute('aria-pressed', 'false'); },
+    onBlocked: () => { start.hidden = false; }
   });
 
   sound.addEventListener('click', () => {
@@ -98,7 +101,6 @@
   // Some browsers refuse even muted autoplay (data saver, low power). Offer a button.
   video.addEventListener('play', () => { start.hidden = true; });
   start.addEventListener('click', () => { video.play().catch(() => {}); });
-  setTimeout(() => { if (video.paused && video.getAttribute('src')) start.hidden = false; }, 8000);
 
   fetchSchedule().then(() => player.start());
   setInterval(fetchSchedule, REFRESH_MS);
