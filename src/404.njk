@@ -1,0 +1,11 @@
+---
+layout: base.njk
+permalink: /404.html
+eleventyExcludeFromCollections: true
+title: Page not found
+---
+<h1>Page not found</h1>
+<p id="moved" hidden>This page has moved. Taking you to <a id="moved-link" href="{{ '/' | url }}">its new address</a>…</p>
+<p>There's no page at this address. Tape pages keep their addresses for good, so if you followed a link to a tape, try <a href="{{ '/search/' | url }}">searching</a> for it or <a href="{{ '/browse/' | url }}">browsing</a> the collection.</p>
+<p><a href="{{ '/' | url }}">Go to the home page</a></p>
+<script src="{{ '/js/not-found.js' | url }}" data-base="{{ '/' | url }}" defer></script>
