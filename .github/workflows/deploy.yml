@@ -1,16 +1,19 @@
-# Build the site from src/_data/catalog.json and deploy it to GitHub Pages.
+# Build the site and deploy it to GitHub Pages.
 #
-# The catalog is written nightly by rewind-tracker's export-public.js and
-# committed here by the bishop sync job. check-catalog.js runs first (as part
-# of `npm run build`) and fails the build if the catalog holds any field or
-# value outside the public allowlist, so a bad catalog never reaches the site.
+# The catalog lives on its own branch, `catalog`, which holds nothing but
+# catalog.json. rewind-tracker's export-public.js writes it nightly on the NAS,
+# and bishop's sync job (bishop/sync-catalog.sh) checks it and commits it
+# there. bishop's deploy key can't push to main, so this workflow and the
+# site's code only change through main. Runs from main: nightly on a schedule
+# (after bishop's 3:15 AM sync), on every push to main, and by hand.
 #
-# That check protects the SITE only. This repo is public, so a catalog is
-# public the moment it is pushed, build or no build. The job that commits
-# catalog.json must run check-catalog.js before committing, and stage only
-# that one file.
+# check-catalog.js runs first (as part of `npm run build`) and fails the
+# build if the catalog holds any field or value outside the public
+# allowlist, so a bad catalog never reaches the site. That check protects
+# the SITE only: this repo is public, so a catalog is public the moment it
+# is pushed. bishop runs the same check before it commits.
 #
-# Until a catalog.json is committed, runs build nothing and deploy nothing.
+# Until the catalog branch exists, runs build nothing and deploy nothing.
 #
 # Actions are pinned to commit SHAs (tag in the comment) so a moved tag can't
 # change what runs here.
@@ -20,6 +23,9 @@ name: Build and deploy
 on:
   push:
     branches: [main]
+  schedule:
+    # 11:40 UTC = 3:40 AM PST / 4:40 AM PDT, after bishop's 3:15 AM sync
+    - cron: '40 11 * * *'
   workflow_dispatch:
 
 permissions:
@@ -39,14 +45,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Look for the catalog
+      - name: Get the catalog from the catalog branch
         id: catalog
         run: |
-          if [ -f src/_data/catalog.json ]; then
+          if git fetch --no-tags --depth=1 origin refs/heads/catalog; then
+            git show FETCH_HEAD:catalog.json > src/_data/catalog.json
             echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "Catalog from commit $(git rev-parse FETCH_HEAD)"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No src/_data/catalog.json yet, so there is nothing to build or deploy."
+            echo "::notice::No catalog branch yet, so there is nothing to build or deploy."
           fi
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
