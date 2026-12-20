@@ -38,19 +38,23 @@ No Node on the Mac mini, so build in a container:
 
 Output goes to `_site/`.
 
-## Pages so far
+## Pages
 
 - `/`: intro, progress counts, recently digitized, all tapes
 - `/tapes/<id>/`: one page per tape (IDs are never reused, so URLs are permanent)
+- `/browse/`: by decade, year, station, type and format
+- `/search/`: Pagefind search with filters
+- `/about/`: the project, donations and loans, rights and removal
 
 ## Deploy
 
 `.github/workflows/deploy.yml` runs nightly at 3:40 AM Pacific (after
 bishop's sync), on every push to main, and by hand. It fetches the catalog
-repo, checks the catalog, builds with Eleventy and deploys to GitHub Pages, at
-https://rewind-sacramento.github.io/rewindsacramento.com/ until the custom
-domain is set. The Pages path prefix comes from `configure-pages`, so links
-work on both addresses. With no catalog yet it builds and deploys nothing;
+repo, checks the catalog, builds with Eleventy and deploys to GitHub Pages at
+https://rewindsacramento.com/ (custom domain since Dec 20, 2026, verified on
+the Rewind-Sacramento account, HTTPS enforced). The path prefix comes from
+`configure-pages`: empty on the custom domain, `/rewindsacramento.com` if the
+domain is ever removed and the site falls back to github.io. With no catalog yet it builds and deploys nothing;
 any other fetch failure fails the run. Each build writes `/build.json` (build
 time and catalog commit) for an Uptime Kuma monitor.
 
@@ -58,5 +62,6 @@ time and catalog commit) for an Uptime Kuma monitor.
 through a pull request that an admin merges. Actions are pinned to commit SHAs, and Dependabot proposes updates
 to them (and to npm packages) weekly. `npm ci` runs with `--ignore-scripts`.
 
-Still to come: browse by year/station/type/format, About, Pagefind search,
-and the custom domain.
+DNS lives at Spaceship: four A and four AAAA records for GitHub Pages on the
+root, `www` as a CNAME to `rewind-sacramento.github.io`, and the
+`_github-pages-challenge-Rewind-Sacramento` TXT record, which must stay.
