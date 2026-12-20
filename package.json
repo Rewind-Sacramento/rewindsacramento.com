@@ -1,0 +1,14 @@
+{
+  "name": "rewindsacramento.com",
+  "private": true,
+  "description": "Public catalog of Rewind Sacramento tapes on the Internet Archive",
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check-catalog.js src/_data/catalog.json",
+    "build": "npm run check && eleventy",
+    "serve": "npm run check && eleventy --serve"
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "3.1.8"
+  }
+}

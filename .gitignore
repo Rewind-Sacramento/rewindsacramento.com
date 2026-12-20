@@ -1,0 +1,8 @@
+node_modules/
+_site/
+.DS_Store
+
+# The nightly catalog comes from rewind-tracker's export-public.js. Kept out
+# of git until the bishop sync job is set up and the first export has been
+# reviewed, so nothing is published by accident.
+src/_data/catalog.json

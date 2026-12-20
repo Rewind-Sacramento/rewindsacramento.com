@@ -1,0 +1,56 @@
+---
+layout: base.njk
+pagination:
+  data: catalog.tapes
+  size: 1
+  alias: tape
+permalink: "/tapes/{{ tape.id }}/"
+eleventyComputed:
+  title: "{{ tape.title }}"
+  description: "{{ tape.description }}"
+---
+{%- set iaUrl = "https://archive.org/details/" + tape.ia_identifier -%}
+<article class="tape">
+  <p class="tape-id">{{ tape.id }} · {{ tape.type | typeLabel }} · {{ tape.format }}</p>
+  <h1>{{ tape.title }}</h1>
+
+  <dl class="facts">
+    <dt>Date</dt><dd>{{ tape | tapeDate }}</dd>
+    {% if tape.stations.length %}<dt>{{ "Stations" if tape.stations.length > 1 else "Station" }}</dt><dd>{{ tape.stations | join(", ") }}</dd>{% endif %}
+    {% if tape.network %}<dt>Network</dt><dd>{{ tape.network }}</dd>{% endif %}
+    {% if tape.market %}<dt>Market</dt><dd>{{ tape.market }}</dd>{% endif %}
+    {% if tape.duration_minutes %}<dt>Length</dt><dd>{{ tape.duration_minutes | duration }}</dd>{% endif %}
+    {% if tape.recording_speed and tape.recording_speed != "unknown" %}<dt>Speed</dt><dd>{{ tape.recording_speed }}</dd>{% endif %}
+    {% if tape.digitized %}<dt>Digitized</dt><dd>{{ tape.digitized }}</dd>{% endif %}
+  </dl>
+
+  <div class="player">
+    <iframe src="https://archive.org/embed/{{ tape.ia_identifier }}" title="{{ tape.title }} on the Internet Archive" loading="lazy" allowfullscreen></iframe>
+  </div>
+  <p class="ia-link"><a href="{{ iaUrl }}">Watch or download on the Internet Archive</a></p>
+
+  {% if tape.youtube.length %}
+  <section class="youtube">
+    <h2>On YouTube</h2>
+    {% set first = tape.youtube[0] %}
+    {% set yid = first.url | youtubeId %}
+    {% if yid %}
+    <div class="player">
+      <iframe src="https://www.youtube-nocookie.com/embed/{{ yid }}" title="{{ first.label or 'Video' }} on YouTube" loading="lazy" allowfullscreen></iframe>
+    </div>
+    {% endif %}
+    <ul>
+      {% for v in tape.youtube %}<li><a href="{{ v.url }}">{{ v.label or "Video" }}</a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if tape.description %}
+  <section class="description">
+    <h2>About this tape</h2>
+    {{ tape.description | paragraphs | safe }}
+  </section>
+  {% endif %}
+
+  <p class="back"><a href="{{ '/' | url }}">All tapes</a></p>
+</article>
