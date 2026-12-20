@@ -89,12 +89,31 @@ jobs:
         if: steps.catalog.outputs.present == 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      # Rewind TV's schedule is extended from the one that is live, never
+      # redrawn (scripts/schedule.mjs), so viewers' copies stay right. No
+      # published schedule yet (404) starts a new one; any other failure to
+      # fetch it fails the run rather than restart the schedule by mistake.
+      - name: Get the published Rewind TV schedule
+        if: steps.catalog.outputs.present == 'true'
+        env:
+          SCHEDULE_URL: https://rewindsacramento.com/channel/schedule.json
+        run: |
+          set +e
+          code=$(curl -sS -o prev-schedule.json -w '%{http_code}' --max-time 30 --max-filesize 5000000 "$SCHEDULE_URL")
+          set -e
+          case "$code" in
+            200) echo "Extending the published schedule." ;;
+            404) rm -f prev-schedule.json; echo "::notice::No published schedule yet, so a new one starts." ;;
+            *) echo "::error::Couldn't fetch the published schedule (HTTP $code)."; exit 1 ;;
+          esac
+
       - name: Check the catalog and build
         if: steps.catalog.outputs.present == 'true'
         env:
           # "/rewindsacramento.com" on github.io, empty once the custom domain is set
           PATH_PREFIX: ${{ steps.pages.outputs.base_path }}
           CATALOG_COMMIT: ${{ steps.catalog.outputs.commit }}
+          PREV_SCHEDULE: prev-schedule.json
         run: npm run build
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

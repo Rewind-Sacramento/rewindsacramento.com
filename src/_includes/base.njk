@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com; frame-src https://archive.org https://www.youtube-nocookie.com; script-src 'self'{% if searchPage %} 'wasm-unsafe-eval'{% endif %}; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com; frame-src https://archive.org https://www.youtube-nocookie.com; script-src 'self'{% if searchPage %} 'wasm-unsafe-eval'{% endif %};{% if channelPage %} media-src https://archive.org https://*.archive.org;{% endif %} style-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>{% if title %}{{ title }} · {% endif %}{{ site.name }}</title>
   {% if description %}<meta name="description" content="{{ description | truncate(160) }}">{% endif %}
@@ -15,6 +15,7 @@
     <nav>
       <a href="{{ '/browse/' | url }}">Browse</a>
       <a href="{{ '/search/' | url }}">Search</a>
+      <a href="{{ '/channel/' | url }}">Rewind TV</a>
       <a href="{{ '/about/' | url }}">About</a>
       <a href="{{ site.archive }}">Internet Archive</a>
       <a href="{{ site.youtube }}">YouTube</a>
