@@ -17,7 +17,7 @@ eleventyComputed:
 
   <dl class="facts">
     <dt>Date</dt><dd>{{ b.display }}{% if b.year %} · <a href="{{ ('/browse/year/' + b.year + '/') | url }}">more from {{ b.year }}</a>{% elif b.decade %} · <a href="{{ ('/browse/decade/' + b.decade + 's/') | url }}">more from the {{ b.decade }}s</a>{% endif %}</dd>
-    {% if b.stations.length %}<dt>{{ "Stations" if b.stations.length > 1 else "Station" }}</dt><dd>{% for s in b.stations %}<a href="{{ ('/browse/station/' + s.slug + '/') | url }}">{{ s.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+    {% if b.stations.length %}<dt>{{ "Stations" if b.stations.length > 1 else "Station" }}</dt><dd>{% for s in b.stations %}{% if s.slug %}<a href="{{ ('/browse/station/' + s.slug + '/') | url }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
     {% if tape.network %}<dt>Network</dt><dd>{{ tape.network }}</dd>{% endif %}
     {% if tape.market %}<dt>Market</dt><dd>{{ tape.market }}</dd>{% endif %}
     {% if tape.duration_minutes %}<dt>Length</dt><dd>{{ tape.duration_minutes | duration }}</dd>{% endif %}
