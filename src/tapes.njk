@@ -10,13 +10,14 @@ eleventyComputed:
   description: "{{ tape.description | safe }}"
 ---
 {%- set iaUrl = "https://archive.org/details/" + tape.ia_identifier -%}
+{%- set b = browse.tapes[tape.id] -%}
 <article class="tape">
-  <p class="tape-id">{{ tape.id }} · {{ tape.type | typeLabel }} · {{ tape.format }}</p>
+  <p class="tape-id">{{ tape.id }} · <a href="{{ ('/browse/type/' + tape.type + '/') | url }}">{{ tape.type | typeLabel }}</a> · <a href="{{ ('/browse/format/' + b.formatSlug + '/') | url }}">{{ tape.format }}</a></p>
   <h1>{{ tape.title }}</h1>
 
   <dl class="facts">
-    <dt>Date</dt><dd>{{ tape | tapeDate }}</dd>
-    {% if tape.stations.length %}<dt>{{ "Stations" if tape.stations.length > 1 else "Station" }}</dt><dd>{{ tape.stations | join(", ") }}</dd>{% endif %}
+    <dt>Date</dt><dd>{{ b.display }}{% if b.year %} · <a href="{{ ('/browse/year/' + b.year + '/') | url }}">more from {{ b.year }}</a>{% elif b.decade %} · <a href="{{ ('/browse/decade/' + b.decade + 's/') | url }}">more from the {{ b.decade }}s</a>{% endif %}</dd>
+    {% if b.stations.length %}<dt>{{ "Stations" if b.stations.length > 1 else "Station" }}</dt><dd>{% for s in b.stations %}<a href="{{ ('/browse/station/' + s.slug + '/') | url }}">{{ s.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
     {% if tape.network %}<dt>Network</dt><dd>{{ tape.network }}</dd>{% endif %}
     {% if tape.market %}<dt>Market</dt><dd>{{ tape.market }}</dd>{% endif %}
     {% if tape.duration_minutes %}<dt>Length</dt><dd>{{ tape.duration_minutes | duration }}</dd>{% endif %}
@@ -52,5 +53,5 @@ eleventyComputed:
   </section>
   {% endif %}
 
-  <p class="back"><a href="{{ '/' | url }}">All tapes</a></p>
+  <p class="back"><a href="{{ '/browse/' | url }}">Browse all tapes</a></p>
 </article>

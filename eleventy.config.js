@@ -2,9 +2,6 @@
 // Every page is built from src/_data/catalog.json (written nightly by
 // rewind-tracker's data/export-public.js). Nothing here talks to the tracker.
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
-  'August', 'September', 'October', 'November', 'December'];
-
 export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({ 'src/css': 'css' });
 
@@ -15,17 +12,6 @@ export default function (eleventyConfig) {
     time: built.toISOString(),
     date: built.toISOString().slice(0, 10),
     catalog_commit: /^[0-9a-f]{40}$/.test(process.env.CATALOG_COMMIT || '') ? process.env.CATALOG_COMMIT : ''
-  });
-
-  // "November 10th, 2002 (probable)"; confirmed dates show no qualifier.
-  eleventyConfig.addFilter('tapeDate', t => {
-    let d = t.content_date;
-    if (!d && t.content_year) {
-      d = (t.content_month ? MONTHS[t.content_month - 1] + ' ' : '') + t.content_year;
-    }
-    if (!d) return 'Date not known';
-    const c = t.date_confidence;
-    return c && c !== 'confirmed' && c !== 'unknown' ? `${d} (${c})` : d;
   });
 
   eleventyConfig.addFilter('duration', m => {

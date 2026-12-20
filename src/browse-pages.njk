@@ -1,0 +1,25 @@
+---
+layout: base.njk
+pagination:
+  data: browse.pages
+  size: 1
+  alias: bp
+permalink: "{{ bp.url }}"
+eleventyComputed:
+  title: "{{ bp.title | safe }}"
+---
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ '/browse/' | url }}">Browse</a>
+  {%- if bp.kind == 'year' %} › <a href="{{ ('/browse/decade/' + bp.decade + 's/') | url }}">{{ bp.decade }}s</a>{% endif %}
+</nav>
+<h1>{{ bp.title }}</h1>
+<p class="count">{{ bp.count }} {{ "tape" if bp.count == 1 else "tapes" }}</p>
+
+{% for g in bp.groups %}
+<section class="group">
+  {% if bp.groups.length > 1 or bp.kind != 'year' %}<h2>{{ g.label }}</h2>{% endif %}
+  <ul class="tape-list">
+    {% for tape in g.tapes %}{% include "tape-row.njk" %}{% endfor %}
+  </ul>
+</section>
+{% endfor %}
