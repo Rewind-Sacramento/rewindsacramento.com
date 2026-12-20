@@ -21,9 +21,13 @@ Crontab line:
 ## Access
 
 - The deploy key has write access to this repo only.
-- The "Protect main" ruleset stops it from updating `main`: only a repository
-  admin can. So a stolen key can change the catalog but not the site's code or
-  workflows on `main`, and only `main` can deploy to Pages.
+- The "Protect main" ruleset blocks every direct push to `main`, including
+  the owner's: on a personal repo a deploy key acts as the owner, so an admin
+  bypass for pushes would let the key through too (tested Dec 20, 2026; the
+  empty commit b9fb4aa is from that test). Admins can still change `main`, but
+  only by merging a pull request, which a deploy key can't do. So a stolen key
+  can change the catalog but not the site's code or workflows on `main`, and
+  only `main` can deploy to Pages.
 - The "Protect catalog" ruleset blocks force-pushes to and deletion of the
   `catalog` branch, so its history stays a dated record of what was published.
 
