@@ -34,5 +34,14 @@ Output goes to `_site/`.
 - `/`: intro, progress counts, recently digitized, all tapes
 - `/tapes/<id>/`: one page per tape (IDs are never reused, so URLs are permanent)
 
+## Deploy
+
+`.github/workflows/deploy.yml` runs on every push to main (and by hand). It
+checks the catalog, builds with Eleventy and deploys to GitHub Pages, at
+https://rewind-sacramento.github.io/rewindsacramento.com/ until the custom
+domain is set. The Pages path prefix comes from `configure-pages`, so links
+work on both addresses. With no `catalog.json` committed it builds and deploys
+nothing. Actions are pinned to commit SHAs.
+
 Still to come: browse by year/station/type/format, About, Pagefind search,
-the GitHub Actions build and Pages deploy.
+the bishop sync job that commits the catalog, and the custom domain.

@@ -44,6 +44,9 @@ export default function (eleventyConfig) {
     [...tapes].filter(t => t.digitized).sort((a, b) => b.digitized.localeCompare(a.digitized) || b.id.localeCompare(a.id)).slice(0, n));
 
   return {
+    // Set by the Pages workflow: "/rewindsacramento.com" while the site is on
+    // github.io, empty once the custom domain is in place.
+    pathPrefix: (process.env.PATH_PREFIX || '').replace(/\/?$/, '/'),
     dir: { input: 'src', output: '_site', includes: '_includes', data: '_data' },
     markdownTemplateEngine: 'njk',
     htmlTemplateEngine: 'njk'

@@ -1,0 +1,86 @@
+# Build the site from src/_data/catalog.json and deploy it to GitHub Pages.
+#
+# The catalog is written nightly by rewind-tracker's export-public.js and
+# committed here by the bishop sync job. check-catalog.js runs first (as part
+# of `npm run build`) and fails the build if the catalog holds any field outside
+# the public allowlist, so nothing private can deploy.
+#
+# Until a catalog.json is committed, runs build nothing and deploy nothing.
+#
+# Actions are pinned to commit SHAs (tag in the comment) so a moved tag can't
+# change what runs here.
+
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      has_catalog: ${{ steps.catalog.outputs.present }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for the catalog
+        id: catalog
+        run: |
+          if [ -f src/_data/catalog.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No src/_data/catalog.json yet, so there is nothing to build or deploy."
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.catalog.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Configure Pages
+        id: pages
+        if: steps.catalog.outputs.present == 'true'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Install
+        if: steps.catalog.outputs.present == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Check the catalog and build
+        if: steps.catalog.outputs.present == 'true'
+        env:
+          # "/rewindsacramento.com" on github.io, empty once the custom domain is set
+          PATH_PREFIX: ${{ steps.pages.outputs.base_path }}
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.catalog.outputs.present == 'true'
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.has_catalog == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
