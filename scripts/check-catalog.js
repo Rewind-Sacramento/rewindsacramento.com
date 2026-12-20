@@ -1,73 +1,116 @@
-// Refuses to build if catalog.json holds anything outside the public allowlist.
-// The list must match PUBLIC_FIELDS in rewind-tracker's data/export-public.js.
-// A failed check stops the build, so nothing deploys.
+// Refuses to build if catalog.json holds anything outside the public allowlist
+// or any value outside the expected shape. The tape-field list must match
+// PUBLIC_FIELDS in rewind-tracker's data/export-public.js.
+//
+// This protects the SITE: a failed check means nothing deploys. It cannot
+// un-publish a bad catalog that was already pushed to this public repo, so the
+// job that commits catalog.json must run this same check BEFORE committing.
 
 import fs from 'node:fs';
 
 const file = process.argv[2] || 'src/_data/catalog.json';
+const MAX_BYTES = 10 * 1024 * 1024;
 
 const TOP = ['schema', 'totals', 'tapes'];
 const TOTALS = ['all', 'published', 'by_type', 'by_format', 'by_stage'];
-const TAPE = {
-  id: 'string', type: 'string', format: 'string', title: 'string', description: 'string',
-  stations: 'array', network: 'string', market: 'string', market_city: 'string',
-  market_state: 'string', national: 'boolean', content_date: 'string',
-  content_year: 'number|null', content_month: 'number|null', date_confidence: 'string',
-  duration_minutes: 'number|null', recording_speed: 'string', digitized: 'string',
-  ia_identifier: 'string', youtube: 'array'
-};
 const TYPES = ['off-air', 'commercial', 'home-video'];
+const FORMATS = ['VHS', 'Betamax', 'VHS-C', 'S-VHS', 'Video8', 'Hi8', 'Audio Cassette', '8-Track'];
+const STAGES = ['Labeled', 'Captured', 'Metadata Identified', 'Internet Archive Edit',
+  'Internet Archive Uploaded', 'YouTube Commercial Segments Edit',
+  'YouTube Individual Commercial Edit', 'Workflow Completed', 'Unknown'];
 const CONFIDENCE = ['confirmed', 'probable', 'estimated', 'unknown'];
+const SPEEDS = ['', 'SP', 'LP', 'EP', 'SLP', 'Beta I', 'Beta II', 'Beta III', 'unknown'];
+
+// field: [type, max length for strings]
+const TAPE = {
+  id: ['string'], type: ['string'], format: ['string'],
+  title: ['string', 500], description: ['string', 20000],
+  stations: ['array'], network: ['string', 200], market: ['string', 200],
+  market_city: ['string', 100], market_state: ['string', 50], national: ['boolean'],
+  content_date: ['string', 100], content_year: ['number|null'], content_month: ['number|null'],
+  date_confidence: ['string'], duration_minutes: ['number|null'], recording_speed: ['string'],
+  digitized: ['string'], ia_identifier: ['string'], youtube: ['array']
+};
+// Only the video URL forms the site knows how to embed.
+const YOUTUBE_URL = /^https:\/\/(?:youtu\.be\/[A-Za-z0-9_-]{11}(?:\?t=\d+s?)?|(?:www\.)?youtube\.com\/(?:watch\?v=[A-Za-z0-9_-]{11}(?:&t=\d+s?)?|(?:embed|live|shorts)\/[A-Za-z0-9_-]{11}))$/;
 
 const errors = [];
 const fail = msg => errors.push(msg);
+const own = (o, k) => o !== null && typeof o === 'object' && Object.hasOwn(o, k);
 const kind = v => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+const isCount = n => Number.isInteger(n) && n >= 0 && n < 1e6;
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 let cat;
 try {
+  if (fs.statSync(file).size > MAX_BYTES) throw new Error(`larger than ${MAX_BYTES} bytes`);
   cat = JSON.parse(fs.readFileSync(file, 'utf8'));
 } catch (e) {
   console.error(`check-catalog: cannot read ${file}: ${e.message}`);
   process.exit(1);
 }
+if (!isObj(cat)) { console.error('check-catalog: catalog is not an object'); process.exit(1); }
 
 for (const k of Object.keys(cat)) if (!TOP.includes(k)) fail(`unknown top-level key "${k}"`);
 if (cat.schema !== 1) fail(`unexpected schema ${cat.schema}`);
-for (const k of Object.keys(cat.totals || {})) if (!TOTALS.includes(k)) fail(`unknown totals key "${k}"`);
 if (!Array.isArray(cat.tapes) || cat.tapes.length === 0) fail('no tapes');
-const isCount = n => Number.isInteger(n) && n >= 0;
-const tot = cat.totals || {};
+
+// ---- totals: fixed keys only, counts only ----
+const tot = isObj(cat.totals) ? cat.totals : (fail('totals missing'), {});
+for (const k of Object.keys(tot)) if (!TOTALS.includes(k)) fail(`unknown totals key "${k}"`);
 if (!isCount(tot.all) || !isCount(tot.published)) fail('totals.all/published should be counts');
-for (const g of ['by_type', 'by_format']) {
-  for (const [k, v] of Object.entries(tot[g] || {})) {
-    if (typeof v !== 'object' || Object.keys(v).some(x => x !== 'all' && x !== 'published') ||
+const groups = { by_type: TYPES, by_format: FORMATS };
+for (const [g, allowed] of Object.entries(groups)) {
+  const grp = isObj(tot[g]) ? tot[g] : (fail(`totals.${g} missing`), {});
+  for (const [k, v] of Object.entries(grp)) {
+    if (!allowed.includes(k)) fail(`totals.${g} has unknown key "${k}"`);
+    if (!isObj(v) || Object.keys(v).some(x => x !== 'all' && x !== 'published') ||
         !isCount(v.all) || !isCount(v.published)) fail(`totals.${g}.${k} should be {all, published} counts`);
   }
 }
-for (const [k, v] of Object.entries(tot.by_stage || {})) if (!isCount(v)) fail(`totals.by_stage.${k} should be a count`);
+const stages = isObj(tot.by_stage) ? tot.by_stage : (fail('totals.by_stage missing'), {});
+for (const [k, v] of Object.entries(stages)) {
+  if (!STAGES.includes(k)) fail(`totals.by_stage has unknown key "${k}"`);
+  if (!isCount(v)) fail(`totals.by_stage.${k} should be a count`);
+}
 if (Array.isArray(cat.tapes) && tot.published !== cat.tapes.length) fail('totals.published does not match the tape count');
 
+// ---- tapes ----
 const seen = new Set();
-for (const t of cat.tapes || []) {
-  const id = typeof t.id === 'string' ? t.id : '(no id)';
-  for (const k of Object.keys(t)) if (!(k in TAPE)) fail(`${id}: unknown key "${k}"`);
-  for (const [k, want] of Object.entries(TAPE)) {
-    if (!want.split('|').includes(kind(t[k]))) fail(`${id}: ${k} should be ${want}`);
+for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
+  if (!isObj(t)) { fail('a tape entry is not an object'); continue; }
+  const id = typeof t.id === 'string' && /^[tchb]\d{4}$/.test(t.id) ? t.id : '(bad id)';
+  for (const k of Object.keys(t)) if (!own(TAPE, k)) fail(`${id}: unknown key "${k}"`);
+  for (const k of Object.keys(TAPE)) {
+    const [want, max] = TAPE[k];
+    if (!own(t, k) || !want.split('|').includes(kind(t[k]))) { fail(`${id}: ${k} should be ${want}`); continue; }
+    if (max && t[k].length > max) fail(`${id}: ${k} longer than ${max}`);
   }
-  if (!/^[tchb]\d{4}$/.test(id)) fail(`${id}: bad tape ID`);
+  if (id === '(bad id)') fail('bad tape ID');
   if (seen.has(id)) fail(`${id}: duplicate`);
   seen.add(id);
-  if (!TYPES.includes(t.type)) fail(`${id}: bad type "${t.type}"`);
+  if (!TYPES.includes(t.type)) fail(`${id}: bad type`);
+  if (!FORMATS.includes(t.format)) fail(`${id}: bad format`);
   if (!CONFIDENCE.includes(t.date_confidence)) fail(`${id}: bad date_confidence`);
-  if (!/^[A-Za-z0-9._-]+$/.test(t.ia_identifier || '')) fail(`${id}: bad ia_identifier`);
-  for (const s of t.stations || []) if (typeof s !== 'string') fail(`${id}: bad station`);
-  for (const y of t.youtube || []) {
-    const keys = Object.keys(y);
-    if (keys.some(k => k !== 'url' && k !== 'label')) fail(`${id}: unknown YouTube link key`);
-    if (!/^https:\/\/(youtu\.be|(www\.)?youtube\.com)\//.test(y.url || '')) fail(`${id}: bad YouTube URL`);
-    if (typeof y.label !== 'string') fail(`${id}: YouTube label should be a string`);
+  if (!SPEEDS.includes(t.recording_speed)) fail(`${id}: bad recording_speed`);
+  if (t.content_year !== null && !(Number.isInteger(t.content_year) && t.content_year >= 1950 && t.content_year <= 2100)) fail(`${id}: bad content_year`);
+  if (t.content_month !== null && !(Number.isInteger(t.content_month) && t.content_month >= 1 && t.content_month <= 12)) fail(`${id}: bad content_month`);
+  if (t.duration_minutes !== null && !(Number.isInteger(t.duration_minutes) && t.duration_minutes > 0 && t.duration_minutes <= 1440)) fail(`${id}: bad duration_minutes`);
+  if (t.digitized !== '' && !(/^\d{4}-\d{2}-\d{2}$/.test(t.digitized) && !Number.isNaN(Date.parse(t.digitized)))) fail(`${id}: digitized should be YYYY-MM-DD`);
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(t.ia_identifier || '')) fail(`${id}: bad ia_identifier`);
+  if (Array.isArray(t.stations)) {
+    if (t.stations.length > 30) fail(`${id}: too many stations`);
+    for (const s of t.stations) if (typeof s !== 'string' || !s || s.length > 60) fail(`${id}: bad station`);
   }
-  if (t.type !== 'off-air' && (t.youtube || []).length) fail(`${id}: YouTube link on a non-off-air tape`);
+  if (Array.isArray(t.youtube)) {
+    if (t.youtube.length > 50) fail(`${id}: too many YouTube links`);
+    for (const y of t.youtube) {
+      if (!isObj(y) || Object.keys(y).some(k => k !== 'url' && k !== 'label')) { fail(`${id}: bad YouTube link entry`); continue; }
+      if (typeof y.url !== 'string' || !YOUTUBE_URL.test(y.url)) fail(`${id}: YouTube URL isn't a plain video link`);
+      if (typeof y.label !== 'string' || y.label.length > 100) fail(`${id}: bad YouTube label`);
+    }
+    if (t.type !== 'off-air' && t.youtube.length) fail(`${id}: YouTube link on a non-off-air tape`);
+  }
 }
 
 if (errors.length) {

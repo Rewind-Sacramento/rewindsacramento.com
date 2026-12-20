@@ -2,8 +2,13 @@
 #
 # The catalog is written nightly by rewind-tracker's export-public.js and
 # committed here by the bishop sync job. check-catalog.js runs first (as part
-# of `npm run build`) and fails the build if the catalog holds any field outside
-# the public allowlist, so nothing private can deploy.
+# of `npm run build`) and fails the build if the catalog holds any field or
+# value outside the public allowlist, so a bad catalog never reaches the site.
+#
+# That check protects the SITE only. This repo is public, so a catalog is
+# public the moment it is pushed, build or no build. The job that commits
+# catalog.json must run check-catalog.js before committing, and stage only
+# that one file.
 #
 # Until a catalog.json is committed, runs build nothing and deploy nothing.
 #
@@ -57,7 +62,7 @@ jobs:
 
       - name: Install
         if: steps.catalog.outputs.present == 'true'
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Check the catalog and build
         if: steps.catalog.outputs.present == 'true'
