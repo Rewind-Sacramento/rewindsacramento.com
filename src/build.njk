@@ -1,0 +1,5 @@
+---
+permalink: /build.json
+eleventyExcludeFromCollections: true
+---
+{{ { built: build.time, catalog_commit: build.catalog_commit } | dump | safe }}
