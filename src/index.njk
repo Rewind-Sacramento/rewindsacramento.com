@@ -20,8 +20,13 @@ permalink: /
 </section>
 
 <section>
-  <h2>All tapes</h2>
-  <ul class="tape-list">
-    {% for tape in catalog.tapes %}{% include "tape-row.njk" %}{% endfor %}
+  <h2>Browse</h2>
+  <ul class="chips">
+    {% for d in browse.hub.decades %}<li><a href="{{ d.url | url }}">{{ d.name }}</a> <span class="n">{{ d.count }}</span></li>{% endfor %}
   </ul>
+  <ul class="chips">
+    {% for x in browse.hub.types %}<li><a href="{{ x.url | url }}">{{ x.name }}</a> <span class="n">{{ x.count }}</span></li>{% endfor %}
+    {% for s in browse.hub.stations | batch(8) | first %}<li><a href="{{ s.url | url }}">{{ s.name }}</a> <span class="n">{{ s.count }}</span></li>{% endfor %}
+  </ul>
+  <p><a href="{{ '/browse/' | url }}">All decades, years and stations</a></p>
 </section>

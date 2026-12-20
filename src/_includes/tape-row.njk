@@ -3,7 +3,7 @@
     <img src="https://archive.org/services/img/{{ tape.ia_identifier }}" alt="" width="80" height="60" loading="lazy">
     <span class="row-text">
       <span class="row-title">{{ tape.title }}</span>
-      <span class="row-meta">{{ tape.id }} · {{ tape | tapeDate }}{% if tape.stations.length %} · {{ tape.stations | join(", ") }}{% endif %}</span>
+      <span class="row-meta">{{ tape.id }} · {{ browse.tapes[tape.id].display }}{% if tape.stations.length %} · {{ tape.stations | join(", ") | replace(";", ",") }}{% endif %}</span>
     </span>
   </a>
 </li>

@@ -1,0 +1,36 @@
+---
+layout: base.njk
+permalink: /browse/
+title: Browse
+---
+{%- set h = browse.hub -%}
+<h1>Browse the collection</h1>
+<p class="intro-text">{{ catalog.totals.published }} tapes are online. Browse them by when they were recorded or released, by station, or by kind of tape.</p>
+
+<section>
+  <h2>By decade and year</h2>
+  <ul class="decades">
+    {% for d in h.decades %}
+    <li>
+      <a class="decade" href="{{ d.url | url }}">{{ d.name }}</a> <span class="n">{{ d.count }}</span>
+      {% if d.years.length %}<span class="years">{% for y in d.years %}<a href="{{ y.url | url }}">{{ y.name }}</a> <span class="n">{{ y.count }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if h.undated %}<p class="note">{{ h.undated }} {{ "tape has" if h.undated == 1 else "tapes have" }} no date yet; {{ "it's" if h.undated == 1 else "they're" }} listed under {{ "its" if h.undated == 1 else "their" }} station and type.</p>{% endif %}
+</section>
+
+<section>
+  <h2>By station or channel</h2>
+  <ul class="chips">
+    {% for s in h.stations %}<li><a href="{{ s.url | url }}">{{ s.name }}</a> <span class="n">{{ s.count }}</span></li>{% endfor %}
+  </ul>
+</section>
+
+<section>
+  <h2>By kind of tape</h2>
+  <ul class="chips">
+    {% for x in h.types %}<li><a href="{{ x.url | url }}">{{ x.name }}</a> <span class="n">{{ x.count }}</span></li>{% endfor %}
+    {% for x in h.formats %}<li><a href="{{ x.url | url }}">{{ x.name }}</a> <span class="n">{{ x.count }}</span></li>{% endfor %}
+  </ul>
+</section>
