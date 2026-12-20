@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "node scripts/check-catalog.js src/_data/catalog.json",
-    "test": "node scripts/test-browse.mjs",
+    "test": "node scripts/test-browse.mjs && node scripts/test-schedule.mjs",
     "build": "npm run check && npm test && eleventy && pagefind --site _site",
     "serve": "npm run check && eleventy --serve"
   },

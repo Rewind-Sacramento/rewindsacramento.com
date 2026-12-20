@@ -1,0 +1,27 @@
+---
+layout: base.njk
+permalink: /channel/
+title: Rewind TV
+description: "Rewind TV: tapes from the Rewind Sacramento collection play around the clock on a set schedule, so you tune in partway through, like real TV."
+channelPage: true
+---
+<h1>Rewind TV</h1>
+<p class="note">Tapes from the collection play around the clock on a set schedule, so you tune in partway through, like real TV. Every tape plays once before any repeats.</p>
+<div class="channel" id="channel" data-schedule="{{ '/channel/schedule.json' | url }}" data-tapes="{{ '/tapes/' | url }}">
+  <div class="player screen">
+    <video id="channel-video" muted playsinline preload="none" aria-label="Rewind TV"></video>
+    <div class="card" id="channel-card" role="status"><p id="channel-card-text">Tuning in…</p></div>
+    <button type="button" class="start" id="channel-start" hidden>Start watching</button>
+  </div>
+  <p class="channel-controls"><button type="button" class="more" id="channel-sound" aria-pressed="false">Turn sound on</button></p>
+  <dl class="facts now-next">
+    <dt>Now</dt><dd id="channel-now">—</dd>
+    <dt>Next</dt><dd id="channel-next">—</dd>
+  </dl>
+  <h2>Coming up</h2>
+  <ol class="later" id="channel-later"></ol>
+  <p class="note">Times are in your time zone. Videos play from the <a href="https://archive.org/">Internet Archive</a>.</p>
+</div>
+<noscript><p>The channel needs JavaScript. You can still <a href="{{ '/browse/' | url }}">browse the tapes</a>.</p></noscript>
+<script src="{{ '/js/channel-player.js' | url }}" defer></script>
+<script src="{{ '/js/channel.js' | url }}" defer></script>

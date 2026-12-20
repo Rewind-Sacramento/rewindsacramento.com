@@ -23,7 +23,8 @@ main, .site-footer { max-width: var(--max); margin: 0 auto; padding: 0 1.25rem; 
   padding: .9rem 1.25rem; background: var(--navy); border-bottom: 3px solid var(--neon);
 }
 .site-header a { color: #fff; text-decoration: none; }
-.site-header nav { display: flex; gap: 1.25rem; font-size: .95rem; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; font-size: .95rem; }
+.site-header nav a { white-space: nowrap; }
 .site-header nav a:hover, .site-header nav a:focus { text-decoration: underline; }
 .brand { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--neon) !important; }
 .brand span { color: #fff; }
@@ -82,3 +83,16 @@ h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
 .row-excerpt mark { background: var(--neon); color: #1d1b26; padding: 0 .1em; }
 .more { font: inherit; padding: .4rem .9rem; border: 1px solid var(--muted); border-radius: 6px; background: transparent; color: var(--accent); cursor: pointer; }
 .more:disabled { opacity: .6; cursor: progress; }
+
+.channel .screen { border-radius: 4px; overflow: hidden; }
+.channel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; background: #000; }
+.channel .card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1.5rem; text-align: center;
+  background: repeating-linear-gradient(90deg, #f5e642 0 12.5%, #ffffff 12.5% 25%, #5ee7f0 25% 37.5%, #57e36b 37.5% 50%, #ff6fd2 50% 62.5%, #ff4b4b 62.5% 75%, #4b5cff 75% 87.5%, #1b1f4a 87.5% 100%); }
+.channel .card[hidden] { display: none; }
+.channel .card p { margin: 0; padding: .6rem 1rem; background: rgba(10, 10, 25, .88); color: #fff; border-radius: 4px; max-width: 30rem; }
+.channel .start { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: inherit; font-weight: 700; padding: .7rem 1.2rem; border: 0; border-radius: 6px; background: var(--neon); color: #1d1b26; cursor: pointer; }
+.channel-controls { margin: .6rem 0 1rem; }
+.now-next dd a { font-weight: 600; }
+.later { list-style: none; padding: 0; margin: 0; }
+.later-row { display: flex; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.later-time { flex: none; width: 6.5rem; color: var(--muted); font-variant-numeric: tabular-nums; }

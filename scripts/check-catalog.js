@@ -31,6 +31,10 @@ const TAPE = {
   date_confidence: ['string'], duration_minutes: ['number|null'], recording_speed: ['string'],
   digitized: ['string'], ia_identifier: ['string'], youtube: ['array']
 };
+// Optional fields: may be missing (older catalogs), but if present must be valid.
+// video: the MP4s on IA that Rewind TV plays, as parts in order, with lengths in seconds.
+const OPTIONAL = { video: ['array|null'] };
+const VIDEO_FILE = /^[A-Za-z0-9._()\- ]+(?:\/[A-Za-z0-9._()\- ]+)*\.mp4$/;
 // Only the video URL forms the site knows how to embed.
 const YOUTUBE_URL = /^https:\/\/(?:youtu\.be\/[A-Za-z0-9_-]{11}(?:\?t=\d+s?)?|(?:www\.)?youtube\.com\/(?:watch\?v=[A-Za-z0-9_-]{11}(?:&t=\d+s?)?|(?:embed|live|shorts)\/[A-Za-z0-9_-]{11}))$/;
 
@@ -80,7 +84,7 @@ const seen = new Set();
 for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
   if (!isObj(t)) { fail('a tape entry is not an object'); continue; }
   const id = typeof t.id === 'string' && /^[tchb]\d{4}$/.test(t.id) ? t.id : '(bad id)';
-  for (const k of Object.keys(t)) if (!own(TAPE, k)) fail(`${id}: unknown key "${k}"`);
+  for (const k of Object.keys(t)) if (!own(TAPE, k) && !own(OPTIONAL, k)) fail(`${id}: unknown key "${k}"`);
   for (const k of Object.keys(TAPE)) {
     const [want, max] = TAPE[k];
     if (!own(t, k) || !want.split('|').includes(kind(t[k]))) { fail(`${id}: ${k} should be ${want}`); continue; }
@@ -101,6 +105,14 @@ for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
   if (Array.isArray(t.stations)) {
     if (t.stations.length > 30) fail(`${id}: too many stations`);
     for (const s of t.stations) if (typeof s !== 'string' || !s || s.length > 60) fail(`${id}: bad station`);
+  }
+  if (own(t, 'video') && t.video !== null) {
+    if (!Array.isArray(t.video) || t.video.length < 1 || t.video.length > 20) fail(`${id}: video should be a list of 1 to 20 parts`);
+    else for (const v of t.video) {
+      if (!isObj(v) || Object.keys(v).some(k => k !== 'file' && k !== 'seconds')) { fail(`${id}: bad video part`); continue; }
+      if (typeof v.file !== 'string' || v.file.length > 300 || !VIDEO_FILE.test(v.file) || v.file.includes('..')) fail(`${id}: bad video file`);
+      if (typeof v.seconds !== 'number' || !(v.seconds >= 60 && v.seconds <= 12 * 3600)) fail(`${id}: bad video length`);
+    }
   }
   if (Array.isArray(t.youtube)) {
     if (t.youtube.length > 50) fail(`${id}: too many YouTube links`);
