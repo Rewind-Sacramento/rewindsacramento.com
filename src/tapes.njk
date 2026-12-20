@@ -13,6 +13,8 @@ eleventyComputed:
 {%- set b = browse.tapes[tape.id] -%}
 <article class="tape" data-pagefind-body>
   {#- Search filters and result details for Pagefind; not part of the indexed text. #}
+  {#- Network and market are searchable even when the description doesn't name them. #}
+  {%- if tape.network or tape.market %}<p hidden>{{ tape.network }} {{ tape.market }}</p>{% endif %}
   <div hidden data-pagefind-ignore>
     {%- if b.decade %}<span data-pagefind-filter="decade">{{ b.decade }}s</span>{% endif %}
     {%- if b.year %}<span data-pagefind-filter="year">{{ b.year }}</span>{% endif %}
@@ -21,7 +23,7 @@ eleventyComputed:
     <span data-pagefind-filter="format">{{ tape.format }}</span>
     <span data-pagefind-meta="tape">{{ tape.id }}</span>
     <span data-pagefind-meta="date">{{ b.display }}</span>
-    <span data-pagefind-meta="image">https://archive.org/services/img/{{ tape.ia_identifier }}</span>
+    <span data-pagefind-meta="ia">{{ tape.ia_identifier }}</span>
     <span data-pagefind-sort="date">{{ b.sortKey }}</span>
   </div>
   <p class="tape-id" data-pagefind-ignore>{{ tape.id }} · <a href="{{ ('/browse/type/' + tape.type + '/') | url }}">{{ tape.type | typeLabel }}</a> · <a href="{{ ('/browse/format/' + b.formatSlug + '/') | url }}">{{ tape.format }}</a></p>

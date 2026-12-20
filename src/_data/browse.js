@@ -151,9 +151,9 @@ export default function browseData() {
   const tapes = catalog.tapes.map(t => {
     const d = tapeDate(t);
     d.display = displayDate(t, d);
-    // For sorting search results by date: "1994-03"; a decade-only tape sorts
-    // mid-decade, an undated one last.
-    d.sortKey = `${d.year ?? (d.decade ? d.decade + 5 : 9999)}-${String(d.month ?? 6).padStart(2, '0')}`;
+    // For sorting search results by date: "1994-03-t0050"; a decade-only tape
+    // sorts mid-decade, an undated one last; ties go by tape ID.
+    d.sortKey = `${d.year ?? (d.decade ? d.decade + 5 : 9999)}-${String(d.month ?? 6).padStart(2, '0')}-${t.id}`;
     return { ...t, b: { ...d, stations: stationList(t), typeName: TYPE_NAMES[t.type] || t.type, formatSlug: slug(t.format) } };
   }).sort(byDate);
 

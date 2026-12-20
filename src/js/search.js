@@ -2,6 +2,10 @@
 // Everything shown comes from the index Pagefind built from the tape pages.
 // Results are built with DOM methods; excerpts are parsed inertly and only
 // their text and <mark> highlights are copied in.
+//
+// Each search gets a number (searchGen). Anything that finishes after a newer
+// search has started (including a cleared box) is thrown away, so old results
+// never land on screen and "Show more" can't mix two result lists.
 
 const form = document.getElementById('search-form');
 const input = document.getElementById('q');
@@ -10,16 +14,37 @@ const list = document.getElementById('search-results');
 const more = document.getElementById('search-more');
 const selects = [...form.querySelectorAll('select')];
 const base = form.dataset.base || '/';
+const browseUrl = `${base}browse/`;
 const PAGE = 30;
+const IA_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
+let pagefind;
 let results = [];
 let shown = 0;
+let searchGen = 0;
+let loading = false;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text != null) e.textContent = text;
   return e;
+}
+
+function setStatus(text, withBrowseLink) {
+  status.replaceChildren(text);
+  if (withBrowseLink) {
+    const a = el('a', null, 'browse all tapes');
+    a.href = browseUrl;
+    status.append(' You can also ', a, '.');
+  }
+}
+
+function fail() {
+  searchGen++;
+  list.replaceChildren();
+  more.hidden = true;
+  setStatus('Search isn’t available right now.', true);
 }
 
 // Copy only text and <mark> from a Pagefind excerpt.
@@ -50,8 +75,7 @@ function row(d) {
   const img = el('img');
   img.alt = '';
   img.width = 80; img.height = 60; img.loading = 'lazy';
-  const src = d.meta.image || '';
-  if (/^https:\/\/archive\.org\/services\/img\/[A-Za-z0-9._-]+$/.test(src)) img.src = src;
+  if (IA_ID.test(d.meta.ia || '')) img.src = `https://archive.org/services/img/${d.meta.ia}`;
   const text = el('span', 'row-text');
   text.append(el('span', 'row-title', d.meta.title || d.url));
   text.append(el('span', 'row-meta', [d.meta.tape, d.meta.date].filter(Boolean).join(' · ')));
@@ -61,11 +85,36 @@ function row(d) {
   return li;
 }
 
-async function showMore() {
-  const batch = await Promise.all(results.slice(shown, shown + PAGE).map(r => r.data()));
-  for (const d of batch) { const r = row(d); if (r) list.append(r); }
-  shown += batch.length;
-  more.hidden = shown >= results.length;
+function countText() {
+  const n = results.length;
+  const total = n === 1 ? '1 tape' : `${n} tapes`;
+  return shown < n ? `${total}, showing ${shown}` : total;
+}
+
+// Load the next page of results. fromButton: move focus to the first new
+// result, so keyboard users keep their place when the button disappears.
+async function showMore(fromButton) {
+  if (loading || shown >= results.length) return;
+  const gen = searchGen;
+  const start = shown;
+  const end = Math.min(start + PAGE, results.length);
+  loading = true;
+  more.disabled = true;
+  try {
+    const batch = await Promise.all(results.slice(start, end).map(r => r.data()));
+    if (gen !== searchGen) return;
+    const rows = batch.map(row).filter(Boolean);
+    list.append(...rows);
+    shown = end;
+    setStatus(countText());
+    more.hidden = shown >= results.length;
+    if (fromButton && rows[0]) rows[0].querySelector('a').focus();
+  } catch {
+    if (gen === searchGen) fail();
+  } finally {
+    loading = false;
+    more.disabled = false;
+  }
 }
 
 function currentFilters() {
@@ -82,24 +131,31 @@ function syncUrl() {
   history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
 }
 
-let pagefind;
 async function run() {
+  const gen = ++searchGen;
   syncUrl();
   const q = input.value.trim();
   const filters = currentFilters();
   if (!q && !Object.keys(filters).length) {
-    list.replaceChildren(); more.hidden = true; status.textContent = '';
+    results = []; shown = 0;
+    list.replaceChildren(); more.hidden = true; setStatus('');
     return;
   }
-  // With words, best matches first; with filters only, oldest first.
-  const opts = q ? { filters } : { filters, sort: { date: 'asc' } };
-  const search = await pagefind.debouncedSearch(q || null, opts, 250);
-  if (search === null) return; // a newer search replaced this one
-  results = search.results;
-  shown = 0;
-  list.replaceChildren();
-  status.textContent = results.length === 1 ? '1 tape' : `${results.length} tapes`;
-  await showMore();
+  try {
+    // With words, best matches first; with filters only, oldest first.
+    const opts = q ? { filters } : { filters, sort: { date: 'asc' } };
+    const search = await pagefind.debouncedSearch(q || null, opts, 250);
+    if (search === null || gen !== searchGen) return; // a newer search took over
+    results = search.results;
+    shown = 0;
+    loading = false;
+    list.replaceChildren();
+    more.hidden = true;
+    if (!results.length) { setStatus('No tapes match.', true); return; }
+    await showMore(false);
+  } catch {
+    if (gen === searchGen) fail();
+  }
 }
 
 function fill(select, counts, order) {
@@ -116,14 +172,14 @@ async function start() {
     pagefind = await import(`${base}pagefind/pagefind.js`);
     await pagefind.options({ baseUrl: base });
     await pagefind.init();
-  } catch (e) {
-    status.textContent = 'Search isn’t available right now. You can still browse all tapes.';
+    const f = await pagefind.filters();
+    const byName = (a, b) => a[0].localeCompare(b[0]);
+    const byCount = (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]);
+    for (const s of selects) fill(s, f[s.name], s.name === 'station' ? byCount : byName);
+  } catch {
+    fail();
     return;
   }
-  const f = await pagefind.filters();
-  const byName = (a, b) => a[0].localeCompare(b[0]);
-  const byCount = (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]);
-  for (const s of selects) fill(s, f[s.name], s.name === 'station' ? byCount : byName);
 
   const p = new URLSearchParams(location.search);
   input.value = p.get('q') || '';
@@ -132,9 +188,9 @@ async function start() {
   form.addEventListener('submit', e => { e.preventDefault(); run(); });
   input.addEventListener('input', run);
   for (const s of selects) s.addEventListener('change', run);
-  more.addEventListener('click', showMore);
+  more.addEventListener('click', () => showMore(true));
   if (input.value || Object.keys(currentFilters()).length) run();
-  input.focus();
+  else input.focus(); // only on a fresh visit; a shared search keeps focus at the top
 }
 
 start();
