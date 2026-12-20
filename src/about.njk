@@ -1,0 +1,39 @@
+---
+layout: base.njk
+permalink: /about/
+title: About
+description: Rewind Sacramento preserves home off-air recordings and small-run commercial tapes, and publishes them on the Internet Archive.
+---
+{%- set t = catalog.totals -%}
+<article class="about">
+<h1>About Rewind Sacramento</h1>
+
+<p class="lead">Rewind Sacramento is an archive project preserving cassette-based physical media: home recordings of television and small-run commercial tapes. It's based in Sacramento, but not everything in it is about Sacramento.</p>
+
+<h2>What's in the collection</h2>
+<ul>
+  <li><strong>Off-air recordings:</strong> television that people taped at home, kept complete and unedited, so the commercials, station breaks, promos and local news between the programs survive too.</li>
+  <li><strong>Commercial tapes:</strong> small-run releases that rarely got preserved anywhere else, such as corporate and training videos, instructional and travel tapes, and recordings of local events.</li>
+</ul>
+<p>{{ t.all }} tapes are catalogued so far, on VHS and Betamax, and {{ t.published }} are online. Most of the off-air recordings come from Sacramento stations; others come from Detroit, national cable and elsewhere. <a href="{{ '/browse/' | url }}">Browse what's online</a>.</p>
+
+<h2>How the tapes are preserved</h2>
+<p>Each tape is played and captured whole, in one pass, without edits. The original capture file goes to the <a href="{{ site.archive }}">Internet Archive</a> with a checksum, so anyone can check it hasn't changed, along with a description of what's on the tape. The videos live there; this site is a catalog that points to them, and it's rebuilt every night from the project's records. Many off-air recordings are also on <a href="{{ site.youtube }}">YouTube</a>, as full tapes or edited clips.</p>
+
+<h2>Have tapes?</h2>
+<p>Home recordings of TV from any city and year are welcome, especially ones with commercials and station breaks left in, as are small-run commercial tapes. Get in touch before sending anything.</p>
+<ul>
+  <li>You decide how you're credited: by name, by first name, or not at all. Nothing about you is published until you've approved the exact wording.</li>
+  <li>Home video of family and friends stays private unless you say otherwise.</li>
+  <li>Rewind Sacramento isn't a nonprofit, so gifts aren't tax-deductible.</li>
+</ul>
+
+<h2>Rights and removal</h2>
+<p>All content belongs to its original rights holders. Tapes are digitized for preservation and research. If you hold the rights to something here, or appear in a recording and want it taken down, email and it will be reviewed.</p>
+
+<h2>This site</h2>
+<p>No analytics, ads or tracking. Video players load from the Internet Archive and from YouTube's privacy-enhanced mode, and only on tape pages. The catalog behind the site is public in the <a href="https://github.com/Rewind-Sacramento/rewind-catalog">rewind-catalog</a> repository, and the site's code is in <a href="https://github.com/Rewind-Sacramento/rewindsacramento.com">rewindsacramento.com</a>.</p>
+
+<h2>Contact</h2>
+<p class="contact"><a href="mailto:{{ site.email }}">{{ site.email }}</a></p>
+</article>

@@ -5,7 +5,7 @@ permalink: /
 {%- set t = catalog.totals -%}
 <section class="intro">
   <h1>Rewind Sacramento</h1>
-  <p>{{ site.tagline }}</p>
+  <p>{{ site.tagline }} <a href="{{ '/about/' | url }}">About the project</a></p>
   <p class="progress">{{ t.published }} of {{ t.all }} tapes are online so far.
     {% if t.by_type["off-air"] %}Off-air recordings: {{ t.by_type["off-air"].published }} of {{ t.by_type["off-air"].all }}.{% endif %}
     {% if t.by_type.commercial %}Commercial tapes: {{ t.by_type.commercial.published }} of {{ t.by_type.commercial.all }}.{% endif %}
