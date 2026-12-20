@@ -8,6 +8,15 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
 export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({ 'src/css': 'css' });
 
+  // Written to /build.json and the footer, so a monitor can tell when the
+  // nightly build last ran. CATALOG_COMMIT comes from the workflow.
+  const built = new Date();
+  eleventyConfig.addGlobalData('build', {
+    time: built.toISOString(),
+    date: built.toISOString().slice(0, 10),
+    catalog_commit: /^[0-9a-f]{40}$/.test(process.env.CATALOG_COMMIT || '') ? process.env.CATALOG_COMMIT : ''
+  });
+
   // "November 10th, 2002 (probable)"; confirmed dates show no qualifier.
   eleventyConfig.addFilter('tapeDate', t => {
     let d = t.content_date;

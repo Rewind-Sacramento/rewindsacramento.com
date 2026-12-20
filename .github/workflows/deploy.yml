@@ -1,11 +1,12 @@
 # Build the site and deploy it to GitHub Pages.
 #
-# The catalog lives on its own branch, `catalog`, which holds nothing but
-# catalog.json. rewind-tracker's export-public.js writes it nightly on the NAS,
-# and bishop's sync job (bishop/sync-catalog.sh) checks it and commits it
-# there. bishop's deploy key can't push to main, so this workflow and the
-# site's code only change through main. Runs from main: nightly on a schedule
-# (after bishop's 3:15 AM sync), on every push to main, and by hand.
+# The catalog lives in its own public repo, Rewind-Sacramento/rewind-catalog,
+# which holds nothing but catalog.json and has Actions turned off.
+# rewind-tracker's export-public.js writes it nightly on the NAS, and bishop's
+# sync job (bishop/sync-catalog.sh) checks it and pushes it there with a deploy
+# key that has no access to this repo. So nothing bishop can push runs code
+# here. Runs from main: nightly on a schedule (after bishop's 3:15 AM sync),
+# on every push to main, and by hand.
 #
 # check-catalog.js runs first (as part of `npm run build`) and fails the
 # build if the catalog holds any field or value outside the public
@@ -13,7 +14,11 @@
 # the SITE only: this repo is public, so a catalog is public the moment it
 # is pushed. bishop runs the same check before it commits.
 #
-# Until the catalog branch exists, runs build nothing and deploy nothing.
+# Until the catalog repo has a catalog, runs build nothing and deploy nothing.
+# Any other failure to fetch it fails the run.
+#
+# The build writes /build.json (build time and catalog commit), which an
+# Uptime Kuma monitor checks, so a stopped schedule is noticed within a day.
 #
 # Actions are pinned to commit SHAs (tag in the comment) so a moved tag can't
 # change what runs here.
@@ -45,17 +50,29 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Get the catalog from the catalog branch
+      - name: Get the catalog
         id: catalog
+        env:
+          CATALOG_REPO: https://github.com/Rewind-Sacramento/rewind-catalog.git
         run: |
-          if git fetch --no-tags --depth=1 origin refs/heads/catalog; then
-            git show FETCH_HEAD:catalog.json > src/_data/catalog.json
-            echo "present=true" >> "$GITHUB_OUTPUT"
-            echo "Catalog from commit $(git rev-parse FETCH_HEAD)"
-          else
+          set +e
+          git ls-remote --exit-code --heads "$CATALOG_REPO" main > /dev/null
+          rc=$?
+          set -e
+          if [ "$rc" -eq 2 ]; then
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No catalog branch yet, so there is nothing to build or deploy."
+            echo "::notice::The catalog repo has no catalog yet, so there is nothing to build or deploy."
+            exit 0
           fi
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::Couldn't reach the catalog repo (git ls-remote exit $rc)."
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 "$CATALOG_REPO" refs/heads/main
+          git show FETCH_HEAD:catalog.json > src/_data/catalog.json
+          echo "present=true" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Catalog from rewind-catalog commit $(git rev-parse FETCH_HEAD)"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.catalog.outputs.present == 'true'
@@ -77,6 +94,7 @@ jobs:
         env:
           # "/rewindsacramento.com" on github.io, empty once the custom domain is set
           PATH_PREFIX: ${{ steps.pages.outputs.base_path }}
+          CATALOG_COMMIT: ${{ steps.catalog.outputs.commit }}
         run: npm run build
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

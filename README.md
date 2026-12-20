@@ -23,11 +23,12 @@ pushed here is public at once, whether or not the build passes. Whatever
 commits `catalog.json` must run `node scripts/check-catalog.js <file>` first,
 refuse to commit if it fails, and stage only that one path (never `git add -A`).
 
-`catalog.json` never lives on main (it's git-ignored there). It has its own
-branch, `catalog`, which holds only that file. bishop's nightly job
-(`bishop/sync-catalog.sh`) fetches it from the tracker, runs main's
-`check-catalog.js` on it, and pushes it to that branch with a deploy key that
-can't push to main. The workflow on main pulls it from there at build time.
+`catalog.json` never lives in this repo (it's git-ignored here). It has its
+own public repo, [Rewind-Sacramento/rewind-catalog](https://github.com/Rewind-Sacramento/rewind-catalog),
+which holds only that file and has Actions turned off. bishop's nightly job
+(`bishop/sync-catalog.sh`) fetches it from the tracker, runs this repo's
+`check-catalog.js` on it, and pushes it there with a deploy key that has no
+access to this repo. The workflow here pulls it at build time.
 
 ## Build
 
@@ -46,11 +47,15 @@ Output goes to `_site/`.
 
 `.github/workflows/deploy.yml` runs nightly at 3:40 AM Pacific (after
 bishop's sync), on every push to main, and by hand. It fetches the catalog
-branch, checks the catalog, builds with Eleventy and deploys to GitHub Pages, at
+repo, checks the catalog, builds with Eleventy and deploys to GitHub Pages, at
 https://rewind-sacramento.github.io/rewindsacramento.com/ until the custom
 domain is set. The Pages path prefix comes from `configure-pages`, so links
-work on both addresses. With no catalog branch it builds and deploys
-nothing. Actions are pinned to commit SHAs, and Dependabot proposes updates
+work on both addresses. With no catalog yet it builds and deploys nothing;
+any other fetch failure fails the run. Each build writes `/build.json` (build
+time and catalog commit) for an Uptime Kuma monitor.
+
+`main` is protected: no direct pushes, including the owner's. Changes go in
+through a pull request that an admin merges. Actions are pinned to commit SHAs, and Dependabot proposes updates
 to them (and to npm packages) weekly. `npm ci` runs with `--ignore-scripts`.
 
 Still to come: browse by year/station/type/format, About, Pagefind search,
