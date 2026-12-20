@@ -71,14 +71,13 @@ chmod 755 "$WORK"
 # The check prints "N tapes OK" on stdout, or "N problem(s)" and details on
 # stderr. Docker's own warnings also go to stderr, so the two are kept apart,
 # and only those two fixed lines are ever read: details stay out of the log.
-set +e
+# (`|| status=$?` rather than set +e: the ERR trap would fire on a failure.)
+status=0
 docker run --rm --pull never --network none --read-only \
   --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges \
   --pids-limit 64 --memory 512m \
   -v "$WORK:/w:ro" "$NODE_IMAGE" node /w/check-catalog.mjs /w/catalog.json \
-  > "$WORK/check.out" 2> "$WORK/check.err"
-status=$?
-set -e
+  > "$WORK/check.out" 2> "$WORK/check.err" || status=$?
 if [ "$status" -ne 0 ]; then
   problems="$(grep -m1 -oE '^check-catalog: [0-9]+ problem\(s\)' "$WORK/check.err" || true)"
   fail "catalog check failed, nothing pushed (${problems:-exit $status})"
@@ -88,10 +87,8 @@ result="$(head -n 1 "$WORK/check.out")"
 summary="${BASH_REMATCH[1]} tapes"
 
 # 3. commit and push only when it changed
-set +e
-git -C "$CATALOG_REPO" ls-remote --exit-code --heads origin main >/dev/null
-rc=$?
-set -e
+rc=0
+git -C "$CATALOG_REPO" ls-remote --exit-code --heads origin main >/dev/null || rc=$?
 case $rc in
   0) has_main=1
      git -C "$CATALOG_REPO" fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' \
