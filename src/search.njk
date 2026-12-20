@@ -1,0 +1,22 @@
+---
+layout: base.njk
+permalink: /search/
+title: Search
+description: Search the Rewind Sacramento tape catalog by words, decade, station and kind of tape.
+searchPage: true
+---
+<h1>Search the tapes</h1>
+<form id="search-form" class="search-form" role="search" data-base="{{ '/' | url }}">
+  <label for="q">Search titles, descriptions, stations and dates</label>
+  <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="e.g. KCRA news, Banjo-Rama, Christmas">
+  <div class="filters">
+    <label>Decade <select name="decade"><option value="">Any</option></select></label>
+    <label>Station <select name="station"><option value="">Any</option></select></label>
+    <label>Kind <select name="type"><option value="">Any</option></select></label>
+  </div>
+</form>
+<p id="search-status" class="count" role="status" aria-live="polite"></p>
+<ul id="search-results" class="tape-list"></ul>
+<p><button id="search-more" type="button" class="more" hidden>Show more</button></p>
+<noscript><p>Search needs JavaScript. You can still <a href="{{ '/browse/' | url }}">browse all tapes</a>.</p></noscript>
+<script type="module" src="{{ '/js/search.js' | url }}"></script>

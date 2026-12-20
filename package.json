@@ -6,10 +6,11 @@
   "scripts": {
     "check": "node scripts/check-catalog.js src/_data/catalog.json",
     "test": "node scripts/test-browse.mjs",
-    "build": "npm run check && npm test && eleventy",
+    "build": "npm run check && npm test && eleventy && pagefind --site _site",
     "serve": "npm run check && eleventy --serve"
   },
   "devDependencies": {
-    "@11ty/eleventy": "3.1.8"
+    "@11ty/eleventy": "3.1.8",
+    "pagefind": "1.6.0"
   }
 }

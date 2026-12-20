@@ -11,11 +11,23 @@ eleventyComputed:
 ---
 {%- set iaUrl = "https://archive.org/details/" + tape.ia_identifier -%}
 {%- set b = browse.tapes[tape.id] -%}
-<article class="tape">
-  <p class="tape-id">{{ tape.id }} · <a href="{{ ('/browse/type/' + tape.type + '/') | url }}">{{ tape.type | typeLabel }}</a> · <a href="{{ ('/browse/format/' + b.formatSlug + '/') | url }}">{{ tape.format }}</a></p>
+<article class="tape" data-pagefind-body>
+  {#- Search filters and result details for Pagefind; not part of the indexed text. #}
+  <div hidden data-pagefind-ignore>
+    {%- if b.decade %}<span data-pagefind-filter="decade">{{ b.decade }}s</span>{% endif %}
+    {%- if b.year %}<span data-pagefind-filter="year">{{ b.year }}</span>{% endif %}
+    {%- for s in b.stations %}<span data-pagefind-filter="station">{{ s.name }}</span>{% endfor %}
+    <span data-pagefind-filter="type">{{ b.typeName }}</span>
+    <span data-pagefind-filter="format">{{ tape.format }}</span>
+    <span data-pagefind-meta="tape">{{ tape.id }}</span>
+    <span data-pagefind-meta="date">{{ b.display }}</span>
+    <span data-pagefind-meta="image">https://archive.org/services/img/{{ tape.ia_identifier }}</span>
+    <span data-pagefind-sort="date">{{ b.sortKey }}</span>
+  </div>
+  <p class="tape-id" data-pagefind-ignore>{{ tape.id }} · <a href="{{ ('/browse/type/' + tape.type + '/') | url }}">{{ tape.type | typeLabel }}</a> · <a href="{{ ('/browse/format/' + b.formatSlug + '/') | url }}">{{ tape.format }}</a></p>
   <h1>{{ tape.title }}</h1>
 
-  <dl class="facts">
+  <dl class="facts" data-pagefind-ignore>
     <dt>Date</dt><dd>{{ b.display }}{% if b.year %} · <a href="{{ ('/browse/year/' + b.year + '/') | url }}">more from {{ b.year }}</a>{% elif b.decade %} · <a href="{{ ('/browse/decade/' + b.decade + 's/') | url }}">more from the {{ b.decade }}s</a>{% endif %}</dd>
     {% if b.stations.length %}<dt>{{ "Stations" if b.stations.length > 1 else "Station" }}</dt><dd>{% for s in b.stations %}{% if s.slug %}<a href="{{ ('/browse/station/' + s.slug + '/') | url }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
     {% if tape.network %}<dt>Network</dt><dd>{{ tape.network }}</dd>{% endif %}
@@ -25,14 +37,14 @@ eleventyComputed:
     {% if tape.digitized %}<dt>Digitized</dt><dd>{{ tape.digitized }}</dd>{% endif %}
   </dl>
 
-  <div class="player">
+  <div class="player" data-pagefind-ignore>
     <iframe src="https://archive.org/embed/{{ tape.ia_identifier }}" title="{{ tape.title }} on the Internet Archive" loading="lazy" allowfullscreen></iframe>
   </div>
-  <p class="ia-link"><a href="{{ iaUrl }}">Watch or download on the Internet Archive</a></p>
+  <p class="ia-link" data-pagefind-ignore><a href="{{ iaUrl }}">Watch or download on the Internet Archive</a></p>
 
   {% if tape.youtube.length %}
   <section class="youtube">
-    <h2>On YouTube</h2>
+    <h2 data-pagefind-ignore>On YouTube</h2>
     {% set first = tape.youtube[0] %}
     {% set yid = first.url | youtubeId %}
     {% if yid %}
@@ -48,10 +60,10 @@ eleventyComputed:
 
   {% if tape.description %}
   <section class="description">
-    <h2>About this tape</h2>
+    <h2 data-pagefind-ignore>About this tape</h2>
     {{ tape.description | paragraphs | safe }}
   </section>
   {% endif %}
 
-  <p class="back"><a href="{{ '/browse/' | url }}">Browse all tapes</a></p>
+  <p class="back" data-pagefind-ignore><a href="{{ '/browse/' | url }}">Browse all tapes</a></p>
 </article>

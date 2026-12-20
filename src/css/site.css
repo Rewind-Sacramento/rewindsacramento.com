@@ -71,3 +71,12 @@ h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
 .about ul { padding-left: 1.2rem; }
 .about li { margin-bottom: .4rem; }
 .contact { font-size: 1.1rem; }
+
+.search-form label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.search-form input[type=search] { width: 100%; font: inherit; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+.filters { display: flex; flex-wrap: wrap; gap: .75rem; margin: .75rem 0 .25rem; }
+.filters label { font-weight: 400; color: var(--muted); font-size: .92rem; }
+.filters select { font: inherit; margin-left: .25rem; padding: .2rem .3rem; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; max-width: 14rem; }
+.row-excerpt { display: block; color: var(--muted); font-size: .88rem; margin-top: .15rem; }
+.row-excerpt mark { background: var(--neon); color: #1d1b26; padding: 0 .1em; }
+.more { font: inherit; padding: .4rem .9rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--accent); cursor: pointer; }
