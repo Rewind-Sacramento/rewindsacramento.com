@@ -1,32 +1,69 @@
 ---
 layout: base.njk
 permalink: /
+description: "Rewind TV plays Sacramento-area home recordings and small-run tapes from the Internet Archive around the clock. Tune in, or browse the collection."
+channelPage: true
+homePage: true
 ---
 {%- set t = catalog.totals -%}
-<section class="intro">
-  <h1>Rewind Sacramento</h1>
-  <p>{{ site.tagline }} <a href="{{ '/about/' | url }}">About the project</a></p>
-  <p class="progress">{{ t.published }} of {{ t.all }} tapes are online so far.
-    {% if t.by_type["off-air"] %}Off-air recordings: {{ t.by_type["off-air"].published }} of {{ t.by_type["off-air"].all }}.{% endif %}
-    {% if t.by_type.commercial %}Commercial tapes: {{ t.by_type.commercial.published }} of {{ t.by_type.commercial.all }}.{% endif %}
-  </p>
+<div id="channel" data-schedule="{{ '/channel/schedule.json' | url }}" data-tapes="{{ '/tapes/' | url }}">
+<section class="room" aria-label="Rewind TV">
+  <div class="tv">
+    <div class="speaker" aria-hidden="true"></div>
+    <div class="bezel">
+      <div class="screen" id="channel-screen">
+        <div class="tube">
+          <video id="channel-video" muted playsinline preload="none" aria-label="Rewind TV"></video>
+          <div class="osd" id="channel-osd" aria-hidden="true" hidden>
+            <span class="osd-play">PLAY <i></i></span>
+            <span class="osd-ch">CH 03</span>
+            <span class="osd-count" id="channel-counter">0:00:00</span>
+            <span class="osd-mute" id="channel-mute">MUTE</span>
+          </div>
+          <div class="card" id="channel-card" role="status"><p id="channel-card-text">Tuning in…</p></div>
+          <button type="button" class="start" id="channel-start" hidden>Start watching</button>
+          <button type="button" class="full-sound" id="channel-full-sound">Turn sound on</button>
+        </div>
+      </div>
+    </div>
+    <h1 class="badge"><span>Rewind TV</span></h1>
+    <div class="panel">
+      <div class="dial" aria-hidden="true"><b>3</b></div>
+      <div class="dial fine" aria-hidden="true"></div>
+      <div class="buttons">
+        <button type="button" id="channel-sound" aria-pressed="false">Turn sound on</button>
+        <button type="button" id="channel-power">Turn TV off</button>
+        <button type="button" id="channel-full" hidden>Fullscreen</button>
+      </div>
+    </div>
+  </div>
 </section>
 
-<section>
-  <h2>Recently digitized</h2>
+<section class="guide" aria-labelledby="guide-title">
+  <header>
+    <h2 id="guide-title">TV guide</h2>
+    <span id="channel-clock"></span>
+  </header>
+  <dl>
+    <div class="on-now"><dt>Now</dt><dd id="channel-now">—</dd></div>
+    <div><dt>Next</dt><dd id="channel-next">—</dd></div>
+  </dl>
+  <p><a href="{{ '/channel/' | url }}">See what’s coming up</a></p>
+</section>
+</div>
+<noscript><p class="noscript">Rewind TV needs JavaScript. You can still <a href="{{ '/browse/' | url }}">browse the tapes</a>.</p></noscript>
+
+<section class="project">
+  <p class="tally"><b>{{ t.published }}</b> of {{ t.all }} tapes online</p>
+  <p class="line">{{ site.tagline }} <a href="{{ '/about/' | url }}">About the project</a></p>
+</section>
+
+<section class="recent">
+  <h2>Recently added</h2>
   <ul class="tape-list">
     {% for tape in catalog.tapes | newest(8) %}{% include "tape-row.njk" %}{% endfor %}
   </ul>
+  <p><a href="{{ '/browse/' | url }}">Browse all {{ t.published }} tapes</a></p>
 </section>
-
-<section>
-  <h2>Browse</h2>
-  <ul class="chips">
-    {% for d in browse.hub.decades %}<li><a href="{{ d.url | url }}">{{ d.name }}</a> <span class="n">{{ d.count }}<span class="sr-only"> {{ "tape" if d.count == 1 else "tapes" }}</span></span></li>{% endfor %}
-  </ul>
-  <ul class="chips">
-    {% for x in browse.hub.types %}<li><a href="{{ x.url | url }}">{{ x.name }}</a> <span class="n">{{ x.count }}<span class="sr-only"> {{ "tape" if x.count == 1 else "tapes" }}</span></span></li>{% endfor %}
-    {% for s in browse.hub.stations | batch(8) | first %}<li><a href="{{ s.url | url }}">{{ s.name }}</a> <span class="n">{{ s.count }}<span class="sr-only"> {{ "tape" if s.count == 1 else "tapes" }}</span></span></li>{% endfor %}
-  </ul>
-  <p><a href="{{ '/browse/' | url }}">All decades, years and stations</a></p>
-</section>
+<script src="{{ '/js/channel-player.js' | url }}" defer></script>
+<script src="{{ '/js/channel.js' | url }}" defer></script>

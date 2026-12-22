@@ -8,23 +8,23 @@
   <title>{% if title %}{{ title }} · {% endif %}{{ site.name }}</title>
   {% if description %}<meta name="description" content="{{ description | truncate(160) }}">{% endif %}
   <link rel="stylesheet" href="{{ '/css/site.css' | url }}">
+  {% if homePage %}<link rel="preload" href="{{ '/fonts/vt323-latin.woff2' | url }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ '/css/home.css' | url }}">{% endif %}
 </head>
-<body>
+<body{% if homePage %} class="home"{% endif %}>
   <header class="site-header">
     <a class="brand" href="{{ '/' | url }}">Rewind <span>Sacramento</span></a>
     <nav>
       <a href="{{ '/browse/' | url }}">Browse</a>
       <a href="{{ '/search/' | url }}">Search</a>
-      <a href="{{ '/channel/' | url }}">Rewind TV</a>
       <a href="{{ '/about/' | url }}">About</a>
-      <a href="{{ site.archive }}">Internet Archive</a>
-      <a href="{{ site.youtube }}">YouTube</a>
     </nav>
   </header>
   <main>
     {{ content | safe }}
   </main>
   <footer class="site-footer">
+    <p><a href="{{ '/channel/' | url }}">Rewind TV schedule</a> · <a href="{{ site.archive }}">Our tapes on the Internet Archive</a> · <a href="{{ site.youtube }}">YouTube</a></p>
     <p>Videos are hosted by the <a href="https://archive.org/">Internet Archive</a>. All content belongs to its original rights holders; tapes are digitized for preservation and research.</p>
     <p class="built">Site rebuilt {{ build.date }}.</p>
   </footer>

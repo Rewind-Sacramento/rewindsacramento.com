@@ -2,8 +2,9 @@
 
 Public catalog of Rewind Sacramento tapes that are live on the Internet Archive.
 A static Eleventy site with no client-side framework, no analytics and no
-third-party scripts. The only outside content is the IA and YouTube
-(youtube-nocookie) players on tape pages, plus IA thumbnails.
+third-party scripts. The only outside content is Rewind TV's IA video (the
+home page and `/channel/`, playing on load), the IA and YouTube
+(youtube-nocookie) players on tape pages, and IA thumbnails.
 
 ## Data
 
@@ -40,7 +41,9 @@ Output goes to `_site/`.
 
 ## Pages
 
-- `/`: intro, progress counts, recently digitized, all tapes
+- `/`: Rewind TV in a retro TV set, now and next, tape count, recently added.
+  Styles are in `src/css/home.css`; the VT323 font is self-hosted (OFL, `src/fonts/`)
+- `/channel/`: Rewind TV with the longer schedule
 - `/tapes/<id>/`: one page per tape (IDs are never reused, so URLs are permanent)
 - `/browse/`: by decade, year, station, type and format
 - `/search/`: Pagefind search with filters
