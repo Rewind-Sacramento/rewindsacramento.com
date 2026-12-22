@@ -1,8 +1,10 @@
 # rewindsacramento.com
 
 Public catalog of Rewind Sacramento tapes that are live on the Internet Archive.
-A static Eleventy site with no client-side framework, no analytics and no
-third-party scripts. The only outside content is Rewind TV's IA video (the
+A static Eleventy site with no client-side framework and no third-party
+scripts. Visits are counted with GoatCounter, without cookies, by our own
+`src/js/visits.js`; bishop's kiosk reads its `visit` event, which counts each
+person once per 8-hour session. The only outside content is Rewind TV's IA video (the
 home page and `/channel/`, playing on load), the IA and YouTube
 (youtube-nocookie) players on tape pages, and IA thumbnails.
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com; frame-src https://archive.org https://www.youtube-nocookie.com; script-src 'self'{% if searchPage %} 'wasm-unsafe-eval'{% endif %};{% if channelPage %} media-src https://archive.org https://*.archive.org;{% endif %} style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com; frame-src https://archive.org https://www.youtube-nocookie.com; script-src 'self'{% if searchPage %} 'wasm-unsafe-eval'{% endif %};{% if channelPage %} media-src https://archive.org https://*.archive.org;{% endif %} connect-src 'self' {{ site.goatcounter }}; style-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>{% if title %}{{ title }} · {% endif %}{{ site.name }}</title>
   {% if description %}<meta name="description" content="{{ description | truncate(160) }}">{% endif %}
@@ -28,5 +28,6 @@
     <p>Videos are hosted by the <a href="https://archive.org/">Internet Archive</a>. All content belongs to its original rights holders; tapes are digitized for preservation and research.</p>
     <p class="built">Site rebuilt {{ build.date }}.</p>
   </footer>
+  {% if page.url != '/404.html' %}<script src="{{ '/js/visits.js' | url }}" data-endpoint="{{ site.goatcounter }}" defer></script>{% endif %}
 </body>
 </html>
