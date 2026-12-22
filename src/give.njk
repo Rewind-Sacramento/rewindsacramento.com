@@ -1,0 +1,47 @@
+---
+layout: base.njk
+permalink: /give/
+title: Give tapes
+description: How to give VHS and Betamax tapes to Rewind Sacramento, by mail or in person, and what happens to them.
+---
+{%- set body %}Hello,
+
+I have some tapes I'd like to give to Rewind Sacramento.
+
+How many tapes, and what format (VHS, Betamax, other):
+What's on them (labels or a best guess):
+Roughly when and where they were recorded:
+Any mold, water or other damage you can see:
+Mail them, or hand them over in person:
+{% endset -%}
+<article class="about">
+<h1>Give tapes</h1>
+
+<p class="lead">Home recordings of TV from any city and year are welcome, especially with the commercials and station breaks left in. So are small-run commercial tapes. VHS and Betamax are both fine, and you don't need to know what's on them.</p>
+
+<h2>How it works</h2>
+<ol>
+  <li><strong>Email first.</strong> Say how many tapes you have and what you think is on them. Please don't send anything until you've had a reply.</li>
+  <li><strong>Mail them or hand them over.</strong> You'll get the mailing address, or a time and place to meet, by email.</li>
+  <li><strong>Sign a one-page form.</strong> It says the tapes are yours to give, how you'd like to be credited, and what to do with any home video. You keep a copy.</li>
+  <li><strong>The tapes join the queue.</strong> Each one is entered into the catalog, captured whole and, unless it's private home video, published on the Internet Archive. There's a long line, so it can take a while.</li>
+</ol>
+<p class="contact"><a href="mailto:{{ site.email }}?subject={{ 'Tapes to give' | urlencode }}&amp;body={{ body | string | urlencode }}">Email about giving tapes</a></p>
+<p>If that link doesn't open your email, write to {{ site.email }}.</p>
+
+<h2>Packing tapes for the mail</h2>
+<ul>
+  <li>Put each tape in a case or sleeve, and pack them tightly so they can't slide around.</li>
+  <li>Use a sturdy box with padding on every side.</li>
+  <li>Keep any tape with mold sealed in its own plastic bag, and say so in your email first.</li>
+</ul>
+
+<h2>Your privacy</h2>
+<ul>
+  <li>You choose how you're credited: by name, by first name, or not at all. Nothing about you is published until you've approved the exact wording.</li>
+  <li>Home video of family and friends stays private unless you say otherwise.</li>
+  <li>Signed forms are scanned, and the originals are kept on file. They're never published.</li>
+</ul>
+
+<p>Rewind Sacramento isn't a nonprofit, so gifts aren't tax-deductible. <a href="{{ '/about/' | url }}">The About page</a> explains what happens to tapes after they're captured.</p>
+</article>

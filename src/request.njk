@@ -1,0 +1,48 @@
+---
+layout: base.njk
+permalink: /request/
+title: Looking for something?
+description: Tell Rewind Sacramento what you're hoping to see, and get an email if it turns up on a tape.
+requestPage: true
+---
+<article class="about">
+<h1>Looking for something?</h1>
+
+<p class="lead">A newscast, a commercial, a show, a local event: say what you're after, and you'll get an email if a tape that may have it goes online.</p>
+<p>Try <a href="{{ '/search/' | url }}">Search</a> first, since it may already be here. This is a wish list, not a promise: nobody knows what's on a tape until it's played.</p>
+
+{% if site.requests %}
+<form class="request-form" method="post" action="{{ site.requests }}/request">
+  <p><label for="want">What are you looking for?</label>
+  <input id="want" name="want" type="text" required minlength="3" maxlength="200" autocomplete="off" aria-describedby="want-help" placeholder="e.g. Raley's commercial">
+  <span id="want-help" class="note">Keep it to the few words that matter most, like a title or a name. A tape has to mention all of them to match.</span></p>
+  <p><label for="station">Station, if you know it</label>
+  <input id="station" name="station" type="text" maxlength="20" autocomplete="off" list="stations" placeholder="e.g. KCRA">
+  <datalist id="stations">{% for s in browse.hub.stations %}<option value="{{ s.name }}"></option>{% endfor %}</datalist></p>
+  <fieldset><legend>Year, if you know it. A rough range is fine.</legend>
+  <label for="from">From</label> <input id="from" name="from" type="text" inputmode="numeric" pattern="(19[4-9]|20[0-3])[0-9]" maxlength="4" autocomplete="off" title="A year like 1985">
+  <label for="to">to</label> <input id="to" name="to" type="text" inputmode="numeric" pattern="(19[4-9]|20[0-3])[0-9]" maxlength="4" autocomplete="off" title="A year like 1989"></fieldset>
+  <p><label for="email">Your email address</label>
+  <input id="email" name="email" type="email" required maxlength="254" autocomplete="email"></p>
+  <div class="trap" aria-hidden="true"><label for="leave_empty">Leave this empty</label> <input id="leave_empty" name="leave_empty" type="text" tabindex="-1" autocomplete="off"></div>
+  <p><button type="submit" class="more">Send request</button></p>
+</form>
+
+<h2>What happens next</h2>
+<ol>
+  <li><strong>Confirm it.</strong> You'll get an email with a link. The request doesn't count until you open the link and confirm.</li>
+  <li><strong>Every night</strong>, a computer checks requests against the tapes that are online.</li>
+  <li><strong>If one may fit</strong>, you'll get an email with links to it. The match can be wrong, so it keeps looking until you say stop.</li>
+</ol>
+
+<h2>Your email address</h2>
+<ul>
+  <li>It's used only for your requests. It isn't published, shared for marketing or added to a mailing list.</li>
+  <li>It's stored with your request at Cloudflare, which runs this form. Resend sends the emails, and keeps its own record of what it sent.</li>
+  <li>Every email has a link to stop and delete a request. A request is also deleted after a year or five emails, whichever comes first.</li>
+  <li>Once you have no requests left, your address is deleted within about two days. Cloudflare's backups can hold it for about another week.</li>
+</ul>
+{% else %}
+<p><strong>Requests aren't open yet.</strong> Please check back soon.</p>
+{% endif %}
+</article>
