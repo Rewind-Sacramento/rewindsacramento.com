@@ -1,0 +1,146 @@
+/* The home page: Rewind TV in a 1970s wooden floor console. One night-time palette in
+   both light and dark themes. Font: VT323 (OFL, src/fonts/VT323-OFL.txt). */
+@font-face { font-family: VT323; src: url(../fonts/vt323-latin.woff2) format("woff2"); font-display: swap; }
+
+.home {
+  color-scheme: dark;
+  --bg: #11132e; --text: #f1eee2; --muted: #b9b6cf; --line: #34376a; --accent: #ffe95c;
+  --osd: #5dff7e; --guide: #1430b8;
+  --pixel: VT323, Menlo, Consolas, "Courier New", monospace;
+  font: 1.4rem/1.25 var(--pixel);
+}
+.home main { max-width: none; padding: 0; }
+.home .site-header { font-size: 1.5rem; align-items: center; }
+.home .site-header nav { font-size: 1.5rem; }
+.home h2 { font-size: 2rem; font-weight: 400; line-height: 1; margin: 0; }
+.home b { font-weight: 400; }
+.home :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* The room: striped wallpaper, then carpet the set stands on */
+.room {
+  padding: clamp(1.6rem, 3vw, 2.5rem) 1.6rem 2.6rem;
+  background:
+    linear-gradient(#0000 calc(100% - 5.5rem), #2a0d22 calc(100% - 5.5rem), #5a1c45 calc(100% - 5.1rem)),
+    repeating-linear-gradient(90deg, #1b2050 0 2.5rem, #181c47 2.5rem 5rem);
+}
+/* Console: a wide cabinet with an overhanging top, standing on a plinth */
+.tv {
+  --wood: linear-gradient(#1e0c0466, #1e0c0499), url(../img/wood.svg) center / 900px 600px;
+  --brass: #b08d4c;
+  position: relative; display: grid; grid-template-columns: 7rem minmax(0, 1fr) 11.5rem; gap: .9rem 1.1rem;
+  width: min(100%, 74rem, calc((100vh - 16.5rem) * 1.333 + 25rem)); min-width: min(100%, 34rem);
+  margin: 0 auto; padding: 1.7rem 1.3rem 1.2rem;
+  background: var(--wood);
+  box-shadow: inset 3px 0 0 #7d4d2b, inset -3px 0 0 #1f0d05, 0 2.4rem 1.6rem -.8rem #0b0512;
+}
+.tv::before { content: ""; position: absolute; inset: -.7rem -.7rem auto; height: 1.3rem; background: linear-gradient(#ffd9a030, #0000 35%), var(--wood); border-radius: 3px 3px 1px 1px; box-shadow: inset 0 1px 0 #c08a58, 0 4px 6px #0b0512b0; }
+.tv::after { content: ""; position: absolute; inset: 100% 1rem auto; height: 1.1rem; background: linear-gradient(#120702, #2e170b); }
+
+.bezel { padding: clamp(.6rem, 1.6vw, 1.1rem); display: grid; align-content: center; background: linear-gradient(#2b2825, #141210); border-radius: .5rem; box-shadow: inset 0 3px 5px #000, 0 0 0 2px var(--brass), 0 0 0 5px #1f0d05; }
+.tube { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #000; border-radius: 5% / 6.5%; container-type: inline-size; }
+.tube video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.tube::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(#0000 0 2px, #0003 2px 4px); box-shadow: inset 0 0 6cqw #000b; }
+.off video { visibility: hidden; }
+
+.osd { position: absolute; inset: 5% 6%; pointer-events: none; color: var(--osd); font-size: clamp(1.3rem, 6.4cqw, 4rem); line-height: 1; text-shadow: 2px 2px 0 #000, 0 0 .3em #000a; }
+.osd[hidden] { display: none; }
+.osd span { position: absolute; transition: opacity .4s; }
+.osd-play { top: 0; left: 0; } .osd-ch { top: 0; right: 0; }
+.osd-count { bottom: 0; left: 0; } .osd-mute { bottom: 0; right: 0; }
+.osd-play i { display: inline-block; width: .5em; height: .6em; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.idle .osd span:not(.osd-mute) { opacity: 0; }
+
+.home .card { position: absolute; inset: 0; display: grid; place-items: center; padding: 1.5rem; text-align: center;
+  background: linear-gradient(90deg, #c0c0c0 14.3%, #c0c000 0 28.6%, #00c0c0 0 42.9%, #00c000 0 57.1%, #c000c0 0 71.4%, #c00000 0 85.7%, #0000c0 0); }
+.home .card[hidden] { display: none; }
+.home .card p { margin: 0; padding: .5rem 1rem; background: #000; color: #fff; }
+.off .card { background: #0a0b0d; }
+.off .card p { background: none; color: var(--muted); }
+.home .start { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 1; }
+
+.panel { grid-row: 1 / 3; grid-column: 3; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; padding: 1.2rem .8rem; background: linear-gradient(90deg, #211c18, #322b26 50%, #1c1815); border-radius: .3rem; box-shadow: inset 0 0 12px #000a, 0 0 0 2px var(--brass), 0 0 0 5px #1f0d05; }
+.dial { align-self: center; display: grid; place-items: center; width: 6.6rem; height: 6.6rem; border-radius: 50%; color: #f1e6c8; font-size: 2.4rem;
+  background: radial-gradient(closest-side, #3d3027, #221a15 50%, #8f733e 52% 57%, #0000 59%), repeating-conic-gradient(from -1.5deg, #e6d8b4 0 3deg, #17130f 3deg 30deg); box-shadow: 0 0 0 3px var(--brass), 0 5px 8px 3px #000a; }
+.dial.fine { width: 4.6rem; height: 4.6rem; background: linear-gradient(#e6d8b4, #e6d8b4) 50% 14% / 3px 26% no-repeat, radial-gradient(closest-side, #4a3b30, #221a15 72%, #8f733e 75% 82%, #17130f 85%); }
+.buttons { display: grid; gap: .6rem; }
+.home button { min-height: 2.75rem; padding: .3rem .7rem; font: 1.35rem/1 var(--pixel); color: #1c1916; cursor: pointer;
+  background: linear-gradient(#f7f0dc, #cfc5a8); border: 0; border-radius: .25rem; box-shadow: 0 4px 0 #857a5e, 0 5px 6px #000a; }
+.home button:active { box-shadow: 0 1px 0 #857a5e; translate: 0 3px; }
+.home button[hidden], .home .full-sound { display: none; }
+.home button:disabled { opacity: .55; cursor: default; }
+/* Speaker cloth behind wooden slats */
+.speaker { grid-row: 1 / 3; box-shadow: inset 0 0 14px #000c, 0 0 0 2px var(--brass), 0 0 0 5px #1f0d05; border-radius: .3rem;
+  background: repeating-linear-gradient(90deg, #0000 0 1rem, #2a1409 1rem 1.05rem, #6b4023 1.05rem 1.35rem, #1c0c05 1.35rem 1.5rem),
+    repeating-linear-gradient(45deg, #0000 0 2px, #3e2d1280 2px 4px), repeating-linear-gradient(-45deg, #9a7f4c 0 2px, #76602f 2px 4px); }
+/* Moulding under the screen, with the nameplate on it */
+.badge { grid-column: 2; margin: 0; display: flex; align-items: center; gap: 1rem; font: 400 1.5rem/1 var(--pixel); color: #2b1c08; }
+.badge::before, .badge::after { content: ""; flex: 1; height: 3px; background: var(--brass); box-shadow: 0 1px 0 #1f0d05, 0 -1px 0 #1f0d05; }
+.badge span { padding: .3rem .9rem .35rem; background: linear-gradient(#d9bd7e, #a5823f); border-radius: 2px; box-shadow: 0 1px 2px #000a; }
+
+/* TV guide */
+.guide, .project, .recent { width: min(100% - 2rem, 64rem); margin-inline: auto; }
+.guide { margin-top: 2rem; background: var(--guide); border: 3px solid #cdd6ff; box-shadow: 8px 8px 0 #070817; }
+.guide header { display: flex; justify-content: space-between; align-items: baseline; padding: .5rem 1rem; background: #0b1c78; color: var(--accent); }
+.guide header span { font-size: 2rem; line-height: 1; }
+.guide dl { margin: 0; }
+.guide dl div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); border-top: 3px solid #cdd6ff; }
+.guide dt { padding: .7rem 1rem; color: var(--accent); background: #0f2597; }
+.guide dd { margin: 0; padding: .7rem 1rem; border-left: 3px solid #cdd6ff; overflow-wrap: anywhere; }
+.guide dd a { color: #fff; }
+.guide .row-meta { display: block; margin-top: .2rem; font-size: 1.25rem; color: #cdd6ff; }
+.guide > p { margin: 0; padding: .6rem 1rem; border-top: 3px solid #cdd6ff; }
+
+.project { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 3rem; align-items: center; margin-block: 3rem; }
+.project p { margin: 0; }
+.tally { font-size: 2rem; line-height: 1; }
+.tally b { display: block; font-size: 6.5rem; line-height: .8; color: var(--osd); }
+.line { max-width: 36rem; font-size: 1.6rem; }
+
+.recent .tape-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 0 2rem; margin: .8rem 0 1rem; }
+.recent .tape-row img { width: 96px; height: 72px; border-radius: 0; }
+.recent .row-title { font-weight: 400; }
+.recent .row-meta { font-size: 1.2rem; }
+.noscript { padding: 1rem; text-align: center; }
+.home .site-footer { max-width: 64rem; font-size: 1.2rem; }
+
+/* Fullscreen: a 4:3 picture as large as fits */
+.screen:fullscreen { background: #000; display: grid; place-items: center; width: 100%; height: 100%; }
+.screen:fullscreen .tube { width: min(100vw, 133.33vh); border-radius: 0; }
+.home .screen:fullscreen .full-sound { display: block; position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); transition: opacity .4s; }
+.home .screen.idle:fullscreen .full-sound:not(:focus-visible) { opacity: 0; pointer-events: none; }
+
+@media (max-width: 64rem) {
+  .speaker { display: none; }
+  .tv { grid-template-columns: minmax(0, 1fr) 11.5rem; width: min(100%, calc((100vh - 16.5rem) * 1.333 + 17rem)); }
+  .badge { grid-column: 1; }
+  .panel { grid-column: 2; }
+}
+/* Narrow: controls under the picture. Not on a phone held sideways, where
+   they stay beside it so the picture fits the screen. */
+@media (max-width: 48rem) and (min-height: 30.01rem), (max-width: 48rem) and (orientation: portrait) {
+  .room { padding-inline: 1rem; }
+  .tv { grid-template-columns: minmax(0, 1fr); gap: .8rem; padding: 1.2rem .8rem .9rem; width: 100%; }
+  .badge { grid-column: 1; }
+  .panel { grid-row: auto; grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: .8rem .7rem; }
+  .dial { width: 4.8rem; height: 4.8rem; font-size: 1.9rem; }
+  .dial.fine { display: none; }
+  .buttons { grid-template-columns: 1fr 1fr; }
+  .home .buttons button { padding-inline: .2rem; }
+  .buttons #channel-sound { grid-column: 1 / -1; }
+}
+@media (max-width: 48rem) {
+  .project { grid-template-columns: minmax(0, 1fr); }
+  .guide dl div { grid-template-columns: 4rem minmax(0, 1fr); }
+  .guide dt, .guide dd { padding-inline: .7rem; }
+}
+@media (max-height: 30rem) and (orientation: landscape) {
+  .room { padding-top: 1.2rem; }
+  .tv { width: min(100%, calc((100vh - 4rem) * 1.333 + 14rem)); min-width: 0; padding: 1rem .8rem .6rem; gap: .6rem .9rem; grid-template-columns: minmax(0, 1fr) 11.5rem; }
+  .badge { grid-column: 1; }
+  .panel { grid-column: 2; }
+  .bezel { padding: .5rem; }
+  .dial, .speaker { display: none; }
+  .panel { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .osd span, .full-sound { transition: none; } }

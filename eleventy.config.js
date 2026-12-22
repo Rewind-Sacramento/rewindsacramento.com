@@ -5,6 +5,8 @@
 export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({ 'src/css': 'css' });
   eleventyConfig.addPassthroughCopy({ 'src/js': 'js' });
+  eleventyConfig.addPassthroughCopy({ 'src/fonts': 'fonts' });
+  eleventyConfig.addPassthroughCopy({ 'src/img': 'img' });
 
   // Written to /build.json and the footer, so a monitor can tell when the
   // nightly build last ran. CATALOG_COMMIT comes from the workflow.
