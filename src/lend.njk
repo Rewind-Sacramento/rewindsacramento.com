@@ -1,0 +1,33 @@
+---
+layout: base.njk
+permalink: /lend/
+title: Lend tapes
+description: Rewind Sacramento isn't borrowing tapes yet. Here's how lending will work, and how to get in touch.
+---
+{%- set body %}Hello,
+
+I have some tapes I might lend to Rewind Sacramento later.
+
+How many tapes, and what format (VHS, Betamax, other):
+What's on them (labels or a best guess):
+Roughly when and where they were recorded:
+Any mold, water or other damage you can see:
+{% endset -%}
+<article class="about">
+<h1>Lend tapes</h1>
+
+<p class="lead">Rewind Sacramento isn't ready to borrow tapes yet. If you have some you'd like preserved but want to keep, you can get in touch now and you'll hear back when lending opens.</p>
+
+<h2>How lending will work</h2>
+<ul>
+  <li>The tapes stay yours. They're borrowed, captured and returned.</li>
+  <li>You'll get a short written agreement before anything changes hands, with a return date.</li>
+  <li>You'll get copies of the video files.</li>
+  <li>You choose how you're credited, and home video stays private unless you say otherwise.</li>
+</ul>
+
+<h2>For now</h2>
+<p>Please keep your tapes with you, stored upright somewhere cool and dry. A list of what's on the labels is the most useful thing to send.</p>
+<p class="contact"><a href="mailto:{{ site.email }}?subject={{ 'Tapes to lend later' | urlencode }}&amp;body={{ body | string | urlencode }}">Email about lending tapes</a></p>
+<p>If that link doesn't open your email, write to {{ site.email }}. If you'd rather give your tapes, see <a href="{{ '/give/' | url }}">Give tapes</a>.</p>
+</article>

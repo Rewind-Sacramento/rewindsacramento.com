@@ -49,6 +49,9 @@ Output goes to `_site/`.
 - `/tapes/<id>/`: one page per tape (IDs are never reused, so URLs are permanent)
 - `/browse/`: by decade, year, station, type and format
 - `/search/`: Pagefind search with filters
+- `/give/`, `/lend/`: giving tapes, lending them (not open yet)
+- `/request/`: "Looking for something?", which posts to the Cloudflare Worker in `worker/`
+  (see `worker/README.md`). Closed until `requests` in `src/_data/site.json` has its address
 - `/about/`: the project, donations and loans, rights and removal
 
 ## Deploy
