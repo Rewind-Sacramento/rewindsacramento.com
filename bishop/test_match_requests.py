@@ -11,8 +11,10 @@ def q(want, station="", years=None, seen=()):
 def ids(req, tapes):
     return {m["tape"] for m in match([req], tapes)}
 
-T = [{"id": "t0001", "ia_identifier": "ia1", "title": "Sacramento Television — 1989–2003 — KXTV / KOVR", "stations": ["KXTV", "KOVR"], "youtube": ["https://youtu.be/abcdefghijk"],
-      "description": "KXTV 10 (ABC), December 19, 2003: Nightline, with ads for Mervyn's.\n\nKOVR 13 (CBS), December 17, 2003: 60 Minutes II, with ads for Raley's and Bel Air."},
+T = [{"id": "t0001", "ia_identifier": "ia1", "title": "Sacramento Television — 1989–2003 — KXTV / KOVR", "stations": ["KXTV", "KOVR"], "youtube": [{"url": "https://youtu.be/abcdefghijk", "label": "Full tape"}],
+      "description": "KXTV 10 (ABC), December 19, 2003: Nightline, with ads for Mervyn's.\n\nKOVR 13 (CBS), December 17, 2003: 60 Minutes II, with ads for Raley's and Bel Air.\n\nJCPenney Grand Opening Sale, KFC, and WWII documentary promo."},
+     {"id": "t0002", "ia_identifier": "ia3", "title": "Cable Broadcast — 1998", "stations": ["HBO", "Showtime"], "network": "PBS", "youtube": [],
+      "description": "Late-night movie broadcast."},
      {"id": "c0001", "ia_identifier": "ia2", "title": "Banjorama 2000 (2000)", "stations": [], "description": "A banjo festival."}]
 checks = [
     (q("Raley's commercial", "KOVR", (2003,)), {"t0001"}), (q("Raleys ad", "KOVR"), {"t0001"}),
@@ -22,6 +24,9 @@ checks = [
     (q("Banjo-Rama"), {"c0001"}), (q("banjorama", "", (2000,)), {"c0001"}), (q("Banjorama", "", (1999,)), set()),
     (q("Raley's", "KOVR", seen=["ia1"]), set()), (q("Mervyn’s", "KXTV", (2000, 2005)), {"t0001"}), (q("Nightline", "ABC"), {"t0001"}),
     (q("Raley's ad KOVR 2003"), {"t0001"}), (q("raleys kovr 1989"), set()), (q("kxtv 2003"), {"t0001"}),
+    (q("JCPenney", "KXTV"), {"t0001"}),                    # KFC/WWII in paragraph head must not overwrite tape stations
+    (q("anything", "HBO", (1998,)), {"t0002"}),            # non-callsign station metadata
+    (q("anything", "PBS", (1998,)), {"t0002"}),            # network metadata
 ]
 bad = [(r["want"], r["station"], got) for r, exp in checks if (got := ids(r, T)) != exp]
 if match([q("Nightline")], T)[0]["youtube"] != "abcdefghijk":

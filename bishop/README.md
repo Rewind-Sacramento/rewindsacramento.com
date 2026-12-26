@@ -5,7 +5,7 @@ public catalog from rewind-tracker to the public repo
 [Rewind-Sacramento/rewind-catalog](https://github.com/Rewind-Sacramento/rewind-catalog). See the
 comments at the top of the script for what it does and why.
 
-## Layout on bishop (user `trevor`, no root needed)
+## Layout on bishop (non-root user)
 
 | Path | What |
 | --- | --- |
@@ -19,7 +19,7 @@ comments at the top of the script for what it does and why.
 
 Crontab line:
 
-    15 3 * * * /usr/bin/flock -n /tmp/rewind-site-sync.lock /bin/bash /home/trevor/rewind-site-sync/sync-catalog.sh >> /home/trevor/rewind-site-sync/cron.log 2>&1
+    15 3 * * * /usr/bin/flock -n /tmp/rewind-site-sync.lock /bin/bash /home/<user>/rewind-site-sync/sync-catalog.sh >> /home/<user>/rewind-site-sync/cron.log 2>&1
 
 Test without pushing: `DRY_RUN=1 ~/rewind-site-sync/sync-catalog.sh; tail -1 ~/rewind-site-sync/sync.log`
 
@@ -55,7 +55,7 @@ Worker (`../worker/`) email people. It needs only python3 and `catalog.git` abov
 
 Crontab line:
 
-    30 6 * * * /usr/bin/flock -n /tmp/rewind-requests.lock /usr/bin/python3 /home/trevor/rewind-requests/match_requests.py >> /home/trevor/rewind-requests/match.log 2>&1
+    30 6 * * * /usr/bin/flock -n /tmp/rewind-requests.lock /usr/bin/python3 /home/<user>/rewind-requests/match_requests.py >> /home/<user>/rewind-requests/match.log 2>&1
 
 Try it without sending: `python3 ~/rewind-requests/match_requests.py --dry-run`.
 After changing the matching rules, run `python3 bishop/test_match_requests.py src/_data/catalog.json`.

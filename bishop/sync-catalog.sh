@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Nightly catalog sync for rewindsacramento.com. Runs on bishop (the Pi) from
-# trevor's crontab at 3:15 AM, after the NAS writes the catalog at 2:45 AM.
+# a non-root user's crontab at 3:15 AM, after the NAS writes the catalog at 2:45 AM.
 #
 #   1. Fetch catalog.json from rewind-tracker's /api/public/catalog.json.
 #   2. Run the site repo's scripts/check-catalog.js (from main, fetched
