@@ -9,6 +9,7 @@ const schema = fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
 let queries = 0;
 function d1() {
   const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON;');
   db.exec(schema);
   const exec = (sql, args) => {
     queries++;
@@ -141,6 +142,23 @@ test('stays under free D1 limit of 50 queries a call', async () => {
 test('not set up, unknown addresses', async () => {
   assert.equal((await worker.fetch(new Request(O + '/request'), {})).status, 503); assert.equal((await handle(new Request(O + '/'), env, T0)).status, 302);
   await api('/api/done', {}); const s = await api('/api/status'); assert.equal(s.last_run, T0); assert.equal(s.open, 0);
+});
+test('duplicate and over-limit requests do not send spurious confirmation emails', async () => {
+  await confirmed({}, T0);
+  assert.equal(mail.length, 1);
+  // Same request 2 days later (> 24h cooldown): still returns 303, inserts nothing, sends no email
+  let r = await post(ask, T0 + 2 * DAY);
+  assert.equal(r.status, 303);
+  assert.equal(rows('SELECT * FROM requests').length, 1);
+  assert.equal(mail.length, 1);
+  // Fill up to 5 requests, then submit a 6th after > 24h cooldown: no email sent
+  for (let i = 2; i <= LIMITS.perPerson; i++) await post({ ...ask, want: `Unique tape request ${i}` }, T0 + 2 * DAY);
+  assert.equal(rows('SELECT * FROM requests').length, LIMITS.perPerson);
+  const sentBefore = mail.length;
+  r = await post({ ...ask, want: 'Sixth unique tape request' }, T0 + 4 * DAY);
+  assert.equal(r.status, 303);
+  assert.equal(rows('SELECT * FROM requests').length, LIMITS.perPerson);
+  assert.equal(mail.length, sentBefore);
 });
 let bad = 0;
 for (const [n, f] of tests) { reset(); try { await f(); } catch (e) { bad++; console.error(`FAIL ${n}\n  ${e.stack.split('\n').slice(0, 4).join('\n  ')}`); } }

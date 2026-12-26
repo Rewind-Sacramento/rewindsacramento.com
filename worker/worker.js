@@ -138,11 +138,13 @@ async function submit(request, env, now) {
   const person = await env.DB.prepare('SELECT id FROM people WHERE email = ?').bind(f.address).first();
   // The limit and the duplicate check are part of the insert, so two posts at once can't slip past.
   const id = newId();
-  await env.DB.prepare(`INSERT INTO requests (id, person, want, station, year_from, year_to, created)
+  const ins = await env.DB.prepare(`INSERT INTO requests (id, person, want, station, year_from, year_to, created)
     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
     WHERE (SELECT COUNT(*) FROM requests WHERE person = ?2) < ?8
       AND NOT EXISTS (SELECT 1 FROM requests WHERE person = ?2 AND want = ?3 AND station = ?4 AND year_from IS ?5 AND year_to IS ?6)`)
     .bind(id, person.id, f.want, f.station, f.from, f.to, now, LIMITS.perPerson).run();
+
+  if (!ins.meta.changes) return done;
 
   // One confirmation email per person per day. Its link shows everything they've asked for.
   const claim = await env.DB.prepare('UPDATE people SET last_confirm = ? WHERE id = ? AND last_confirm <= ?').bind(now, person.id, now - DAY).run();

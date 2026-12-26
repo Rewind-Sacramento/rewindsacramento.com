@@ -28,6 +28,7 @@ FILLER = set("""a an the of on in at to for and or with from by my i me any anyt
  channel station broadcast news newscast newscasts coverage segment video videos tape tapes vhs recording
  recordings footage clip clips looking find please about airing aired evening morning night""".split())
 CALL = re.compile(r"\b[KW][A-Z]{2,3}\b")
+NOT_CALL = {"KFC", "KGB", "KWH", "WBA", "WBC", "WBO", "WGA", "WMA", "WPA", "WWE", "WWF", "WWI", "WWII"}
 YEAR = re.compile(r"\b(?:19[4-9]\d|20[0-3]\d)\b")
 SPAN = re.compile(r"\b((?:19[4-9]|20[0-3])\d)\s*[-–—]\s*((?:19[4-9]|20[0-3])\d)\b")
 BRANDS = {"KCRA": "3", "KVIE": "6", "KXTV": "10", "KOVR": "13", "KMAX": "31", "KTXL": "40", "KQCA": "58"}
@@ -62,14 +63,20 @@ def prepare(tape):
     years, and descriptions give each its own paragraph, so everything asked for has to fit one."""
     title, desc = tape.get("title") or "", tape.get("description") or ""
     years = years_in(title) or years_in(str(tape.get("content_date") or tape.get("content_year") or ""))
-    stations = {s for s in tape.get("stations") or [] if CALL.fullmatch(s)}
+    raw_stations = [s.strip() for s in (tape.get("stations") or []) if s and s.strip()]
+    networks = [n.strip() for n in re.split(r"[,;/]", tape.get("network") or "") if n.strip()]
+    stations = {s for s in raw_stations if CALL.fullmatch(s) and s not in NOT_CALL}
+    meta_stations = {s.lower() for s in raw_stations} | {n.lower() for n in networks}
     title_words = words_in(title)
     out = []
     for i, p in enumerate([title] + [p for p in re.split(r"\n+", desc) if p.strip()]):
         head = p[:120]
-        out.append({"words": words_in(p) | (title_words if i and not CALL.search(head) else set()),
+        raw_calls = {c for c in CALL.findall(head) if c not in NOT_CALL}
+        head_calls = (raw_calls & stations) if stations else raw_calls
+        out.append({"words": words_in(p) | (title_words if i and not head_calls else set()),
                     "years": (years_in(head) if i else set()) or years,
-                    "stations": set(CALL.findall(head)) or stations})
+                    "stations": head_calls or stations,
+                    "meta_stations": meta_stations})
     return out
 
 
@@ -87,16 +94,16 @@ def wanted_words(want, station):
 
 
 def fits(req, sections):
-    station = req.get("station") or ""
-    station = station if CALL.fullmatch(station) else ""
-    if not station and not req.get("station"):             # "KCRA news 1985", all in the first box
+    raw_station = (req.get("station") or "").strip()
+    station = raw_station if CALL.fullmatch(raw_station) and raw_station not in NOT_CALL else ""
+    if not station and not raw_station:                    # "KCRA news 1985", all in the first box
         station = next((c for c in CALL.findall(req["want"].upper()) if c in BRANDS), "")
+    named_station = raw_station.lower() if (raw_station and not station) else ""
+    named_tokens = set(tokens(raw_station)) if named_station else set()
     a, b = req.get("year_from"), req.get("year_to")
     asked = set(range(a, b + 1)) if a and b else years_in(req["want"])
     want = wanted_words(req["want"], station)
-    if req.get("station") and not station:                 # a network or nickname: treat it as words
-        want += [(set(tokens(req["station"])), set(tokens(req["station"])))]
-    if not want and not (station and asked):
+    if not want and not ((station or named_station) and asked):
         return False
     for s in sections:
         if asked and not (asked & s["years"]):
@@ -105,6 +112,9 @@ def fits(req, sections):
             if s["stations"] and station not in s["stations"]:
                 continue
             if not s["stations"] and not want:             # station unknown and nothing else to go on
+                continue
+        if named_station:
+            if named_station not in s["meta_stations"] and not (named_tokens and named_tokens <= s["words"]):
                 continue
         if all(split <= s["words"] or joined <= s["words"] for split, joined in want):
             return True
@@ -180,7 +190,10 @@ def main():
         http(base + "/api/done", key, {})
         log("emails: %(sent)d sent, %(refused)d refused, %(unknown)d unknown" % total)
         if conf.get("kuma") and not total["refused"] and not total["unknown"]:
-            urllib.request.urlopen(conf["kuma"] + "?status=up&msg=ok", timeout=20).read()
+            try:
+                urllib.request.urlopen(conf["kuma"] + "?status=up&msg=ok", timeout=20).read()
+            except Exception as ke:
+                log("note: Kuma ping failed: " + type(ke).__name__)
         return 0
     except Exception as e:
         log("FAILED: " + type(e).__name__ + (" %d" % e.code if hasattr(e, "code") else ""))

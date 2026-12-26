@@ -112,8 +112,10 @@ async function showMore(fromButton) {
   } catch {
     if (gen === searchGen) fail();
   } finally {
-    loading = false;
-    more.disabled = false;
+    if (gen === searchGen) {
+      loading = false;
+      more.disabled = false;
+    }
   }
 }
 
@@ -168,6 +170,7 @@ function fill(select, counts, order) {
 }
 
 async function start() {
+  form.addEventListener('submit', e => { e.preventDefault(); if (pagefind) run(); });
   try {
     pagefind = await import(`${base}pagefind/pagefind.js`);
     await pagefind.options({ baseUrl: base });
@@ -182,10 +185,9 @@ async function start() {
   }
 
   const p = new URLSearchParams(location.search);
-  input.value = p.get('q') || '';
+  if (!input.value && p.get('q')) input.value = p.get('q');
   for (const s of selects) if (p.get(s.name) && [...s.options].some(o => o.value === p.get(s.name))) s.value = p.get(s.name);
 
-  form.addEventListener('submit', e => { e.preventDefault(); run(); });
   input.addEventListener('input', run);
   for (const s of selects) s.addEventListener('change', run);
   more.addEventListener('click', () => showMore(true));

@@ -45,8 +45,8 @@ eleventyComputed:
   <p class="ia-link" data-pagefind-ignore><a href="{{ iaUrl }}">Watch or download on the Internet Archive</a></p>
 
   {% if tape.youtube.length %}
-  <section class="youtube">
-    <h2 data-pagefind-ignore>On YouTube</h2>
+  <section class="youtube" data-pagefind-ignore>
+    <h2>On YouTube</h2>
     {% set first = tape.youtube[0] %}
     {% set yid = first.url | youtubeId %}
     {% if yid %}
