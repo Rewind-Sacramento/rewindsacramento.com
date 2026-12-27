@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com; frame-src https://archive.org https://www.youtube-nocookie.com; script-src 'self'{% if searchPage %} 'wasm-unsafe-eval'{% endif %};{% if channelPage %} media-src https://archive.org https://*.archive.org;{% endif %} connect-src 'self' {{ site.goatcounter }}; style-src 'self'; base-uri 'none'; form-action {% if requestPage and site.requests %}'self' {{ site.requests }}{% else %}'none'{% endif %}">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#14173c">
-  {%- set pageTitle %}{% if title %}{{ title }} · {% endif %}{{ site.name }}{% endset -%}
+  {%- set pageTitle = (title + ' · ' + site.name) if title else site.name -%}
   {%- set metaDesc = (description or site.tagline) | oneLine | truncate(160) -%}
   {%- set canonicalUrl = site.url + page.url -%}
   {%- set shareImage = ogImage or (site.url + '/img/og-banner.jpg') -%}
