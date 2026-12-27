@@ -15,6 +15,7 @@ eleventyComputed:
 {%- set b = browse.tapes[tape.id] -%}
 {%- set related = browse.related[tape.id] -%}
 {%- set hasCues = tape.description | hasTimestamps -%}
+{%- set tr = transcripts[tape.id] if transcripts else null -%}
 {%- set ld = {
   "@context": "https://schema.org",
   "@type": "VideoObject",
@@ -45,6 +46,7 @@ eleventyComputed:
     {%- if tape.duration_minutes %}<span data-pagefind-meta="duration">{{ tape.duration_minutes | duration }}</span>{% endif %}
     {%- if tape.youtube and tape.youtube.length %}<span data-pagefind-meta="youtube">1</span>{% endif %}
     {%- if hasCues %}<span data-pagefind-meta="cues">1</span>{% endif %}
+    {%- if tr %}<span data-pagefind-filter="transcript">With transcript</span><span data-pagefind-meta="transcript">1</span>{% endif %}
     <span data-pagefind-sort="date">{{ b.sortKey }}</span>
     <span data-pagefind-sort="digitized">{{ tape.digitized or "0000-00-00" }}-{{ tape.id }}</span>
   </div>
@@ -55,6 +57,7 @@ eleventyComputed:
     <span>·</span>
     <a href="{{ ('/browse/format/' + b.formatSlug + '/') | url }}">{{ tape.format }}</a>
     {% if hasCues %}<span class="pill-tag cue">Cue sheet</span>{% endif %}
+    {% if tr %}<span class="pill-tag tr">Transcript</span>{% endif %}
   </p>
   <h1 data-pagefind-meta="title">{{ tape.title }}</h1>
 
@@ -95,6 +98,23 @@ eleventyComputed:
     {% if hasCues %}<p class="cue-note" data-pagefind-ignore>Click any timestamp below to jump directly to that moment on the Internet Archive.</p>{% endif %}
     {{ tape.description | renderDescription(tape.ia_identifier) | safe }}
   </section>
+  {% endif %}
+
+  {% if tr %}
+  <details class="transcript-box" id="transcript">
+    <summary data-pagefind-ignore>Read full transcript <span class="tr-count">({{ tr.lineCount }} lines)</span></summary>
+    <div class="tr-toolbar" data-pagefind-ignore>
+      <label for="tr-filter" class="sr-only">Filter transcript</label>
+      <input id="tr-filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter transcript lines… (or press Ctrl+F)">
+      <span id="tr-status" class="tr-status" role="status" aria-live="polite">Click any timestamp to jump to that moment on the Internet Archive.</span>
+    </div>
+    <ol class="tr-lines" id="tr-lines">
+      {%- for line in tr.lines %}
+      <li>{% if line.time %}<a class="tr-time" href="{{ iaUrl }}?start={{ line.seconds }}" target="_blank" rel="noopener" title="Jump to {{ line.time }} on the Internet Archive">{{ line.time }}</a>{% else %}<span class="tr-time">—</span>{% endif %} <span class="tr-text">{{ line.text }}</span></li>
+      {%- endfor %}
+    </ol>
+  </details>
+  <script src="{{ '/js/transcript.js' | url }}" defer></script>
   {% endif %}
 
   {% if related and related.length %}

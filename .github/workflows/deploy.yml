@@ -75,6 +75,11 @@ jobs:
           fi
           git fetch --no-tags --depth=1 "$CATALOG_REPO" refs/heads/main
           git show FETCH_HEAD:catalog.json > src/_data/catalog.json
+          rm -rf src/_data/transcripts
+          mkdir -p src/_data/transcripts
+          if git ls-tree --name-only FETCH_HEAD transcripts | grep -qx transcripts; then
+            git archive FETCH_HEAD transcripts | tar -x -C src/_data
+          fi
           echo "present=true" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
           echo "Catalog from rewind-catalog commit $(git rev-parse FETCH_HEAD)"

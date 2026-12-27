@@ -1,15 +1,23 @@
 // Refuses to build if catalog.json holds anything outside the public allowlist
-// or any value outside the expected shape. The tape-field list must match
-// PUBLIC_FIELDS in rewind-tracker's data/export-public.js.
+// or any value outside the expected shape, or if checked transcript files fail
+// validation. The tape-field list must match PUBLIC_FIELDS in rewind-tracker's
+// data/export-public.js.
+//
+// Usage: node scripts/check-catalog.js <catalog.json> [transcripts_dir]
 //
 // This protects the SITE: a failed check means nothing deploys. It cannot
 // un-publish a bad catalog that was already pushed to this public repo, so the
 // job that commits catalog.json must run this same check BEFORE committing.
 
 import fs from 'node:fs';
+import path from 'node:path';
 
 const file = process.argv[2] || 'src/_data/catalog.json';
+const transcriptsDir = process.argv[3] || '';
 const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_TRANSCRIPT_BYTES = 5 * 1024 * 1024;
+const MAX_TOTAL_TRANSCRIPT_BYTES = 200 * 1024 * 1024;
+const PUBLIC_TRANSCRIPT_FILE = /^([tcb]\d{4})\.txt$/;
 
 const TOP = ['schema', 'totals', 'tapes'];
 const TOTALS = ['all', 'published', 'by_type', 'by_format', 'by_stage'];
@@ -33,7 +41,8 @@ const TAPE = {
 };
 // Optional fields: may be missing (older catalogs), but if present must be valid.
 // video: the MP4s on IA that Rewind TV plays, as parts in order, with lengths in seconds.
-const OPTIONAL = { video: ['array|null'] };
+// has_transcript: true when a checked public transcript exists in transcripts/<id>.txt.
+const OPTIONAL = { video: ['array|null'], has_transcript: ['boolean'] };
 const VIDEO_FILE = /^[A-Za-z0-9._()\- ]+(?:\/[A-Za-z0-9._()\- ]+)*\.mp4$/;
 // Only the video URL forms the site knows how to embed.
 const YOUTUBE_URL = /^https:\/\/(?:youtu\.be\/[A-Za-z0-9_-]{11}(?:\?t=\d+s?)?|(?:www\.)?youtube\.com\/(?:watch\?v=[A-Za-z0-9_-]{11}(?:&t=\d+s?)?|(?:embed|live|shorts)\/[A-Za-z0-9_-]{11}))$/;
@@ -81,6 +90,7 @@ if (Array.isArray(cat.tapes) && tot.published !== cat.tapes.length) fail('totals
 
 // ---- tapes ----
 const seen = new Set();
+const expectedTranscripts = new Set();
 for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
   if (!isObj(t)) { fail('a tape entry is not an object'); continue; }
   const id = typeof t.id === 'string' && /^[tchb]\d{4}$/.test(t.id) ? t.id : '(bad id)';
@@ -114,6 +124,13 @@ for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
       if (typeof v.seconds !== 'number' || !(v.seconds >= 60 && v.seconds <= 12 * 3600)) fail(`${id}: bad video length`);
     }
   }
+  if (own(t, 'has_transcript')) {
+    if (typeof t.has_transcript !== 'boolean') fail(`${id}: has_transcript should be boolean`);
+    else if (t.has_transcript) {
+      if (t.type === 'home-video' || id.startsWith('h')) fail(`${id}: home-video tape cannot have a public transcript`);
+      else if (id !== '(bad id)') expectedTranscripts.add(id);
+    }
+  }
   if (Array.isArray(t.youtube)) {
     if (t.youtube.length > 50) fail(`${id}: too many YouTube links`);
     for (const y of t.youtube) {
@@ -125,9 +142,46 @@ for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
   }
 }
 
+// ---- checked transcripts (optional separate directory) ----
+let transcriptCount = 0;
+if (transcriptsDir) {
+  const exists = fs.existsSync(transcriptsDir);
+  if (!exists) {
+    if (expectedTranscripts.size) fail(`transcripts directory missing (${expectedTranscripts.size} expected)`);
+  } else {
+    let entries;
+    try { entries = fs.readdirSync(transcriptsDir, { withFileTypes: true }); }
+    catch (e) { fail(`cannot read transcripts directory: ${e.message}`); entries = []; }
+    let totalBytes = 0;
+    const found = new Set();
+    for (const ent of entries) {
+      if (!ent.isFile()) { fail(`transcripts/${ent.name}: must be a regular file`); continue; }
+      const m = PUBLIC_TRANSCRIPT_FILE.exec(ent.name);
+      if (!m) { fail(`transcripts/${ent.name}: disallowed filename`); continue; }
+      const id = m[1];
+      if (!expectedTranscripts.has(id)) { fail(`transcripts/${ent.name}: not marked has_transcript in catalog`); continue; }
+      const p = path.join(transcriptsDir, ent.name);
+      let stat;
+      try { stat = fs.statSync(p); } catch (e) { fail(`transcripts/${ent.name}: ${e.message}`); continue; }
+      if (stat.size === 0 || stat.size > MAX_TRANSCRIPT_BYTES) { fail(`transcripts/${ent.name}: bad size (${stat.size})`); continue; }
+      totalBytes += stat.size;
+      const buf = fs.readFileSync(p);
+      if (buf.includes(0)) { fail(`transcripts/${ent.name}: contains NUL byte`); continue; }
+      const text = buf.toString('utf8');
+      if (!text.trim()) { fail(`transcripts/${ent.name}: empty text`); continue; }
+      found.add(id);
+      transcriptCount++;
+    }
+    if (totalBytes > MAX_TOTAL_TRANSCRIPT_BYTES) fail(`transcripts exceed ${MAX_TOTAL_TRANSCRIPT_BYTES} bytes total`);
+    for (const id of expectedTranscripts) {
+      if (!found.has(id)) fail(`transcripts/${id}.txt: missing for tape with has_transcript=true`);
+    }
+  }
+}
+
 if (errors.length) {
   console.error(`check-catalog: ${errors.length} problem(s) in ${file}`);
   for (const e of errors.slice(0, 50)) console.error(`  ${e}`);
   process.exit(1);
 }
-console.log(`check-catalog: ${cat.tapes.length} tapes OK`);
+console.log(`check-catalog: ${cat.tapes.length} tapes OK${transcriptCount ? ` (${transcriptCount} transcripts)` : ''}`);

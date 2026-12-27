@@ -1,8 +1,10 @@
 // Tests for the date, station, market and cue-sheet rules in src/_data/browse.js
 // and eleventy.config.js. Run with: npm test
 import f from '../src/_data/browse.js';
+import trData from '../src/_data/transcripts.js';
 import { parseCueBlock, hasTimestamps, renderDescription } from '../eleventy.config.js';
 const { tapeDate, displayDate, stationList, slug } = f._test;
+const { parseTranscript } = trData._test;
 const M=["","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const w=b=>b.year?(b.month?M[b.month]+" ":"")+b.year:(b.decade?b.decade+"s":"undated");
 let bad=0;
@@ -62,6 +64,15 @@ assert('renderDescription escapes HTML', xssHtml.includes('&lt;script&gt;') && !
 
 const badIaHtml = renderDescription(rangeCue, 'bad/id?x=1');
 assert('renderDescription rejects bad IA id', !badIaHtml.includes('archive.org/details/bad') && badIaHtml.includes('<span class="cue-time">'));
+
+// Transcript parser tests
+const parsedTr = parseTranscript(`0:00:03 Welcome back to KCRA 3 news\n0:01:05 Coming up after the break\nwrapped continuation\n1:02:03 Good evening Sacramento`);
+assert('parseTranscript parses timestamps & wraps',
+  parsedTr.lineCount === 3 &&
+  parsedTr.lines[0].seconds === 3 &&
+  parsedTr.lines[1].seconds === 65 &&
+  parsedTr.lines[1].text.includes('wrapped continuation') &&
+  parsedTr.lines[2].seconds === 3723);
 
 console.log(bad ? bad + ' FAILED' : 'all passed');
 if (bad) process.exit(1);

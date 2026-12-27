@@ -69,7 +69,7 @@ export function renderDescription(text, iaIdentifier) {
       const timeHtml = safeIa
         ? `<a class="cue-time" href="https://archive.org/details/${esc(safeIa)}?start=${c.seconds}" target="_blank" rel="noopener" title="Jump to ${esc(c.time)} on the Internet Archive">${esc(label)}</a>`
         : `<span class="cue-time">${esc(label)}</span>`;
-      return `<li>${timeHtml}<span class="cue-text">${esc(c.text)}</span></li>`;
+      return `<li>${timeHtml} <span class="cue-text">${esc(c.text)}</span></li>`;
     }).join('\n');
     return `${head}<ol class="cue-sheet">\n${items}\n</ol>`;
   }).join('\n');
