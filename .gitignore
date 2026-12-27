@@ -6,4 +6,5 @@ _site/
 # of git until the bishop sync job is set up and the first export has been
 # reviewed, so nothing is published by accident.
 src/_data/catalog.json
+transcripts/
 prev-schedule.json

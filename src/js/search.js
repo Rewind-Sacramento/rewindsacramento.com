@@ -90,9 +90,10 @@ function safeUrl(u) {
 function row(d) {
   const href = safeUrl(d.url);
   if (!href) return null;
+  const q = input.value.trim();
   const li = el('li', 'tape-row');
   const a = el('a');
-  a.href = href;
+  a.href = q && d.meta.transcript ? `${href}#find=${encodeURIComponent(q)}` : href;
   const img = el('img');
   img.alt = '';
   img.width = 88; img.height = 66; img.loading = 'lazy';
@@ -106,6 +107,7 @@ function row(d) {
   if (rest) meta.append((d.meta.tape ? ' · ' : '') + rest);
   if (d.meta.youtube) meta.append(el('span', 'pill-tag yt', 'YouTube'));
   if (d.meta.cues) meta.append(el('span', 'pill-tag cue', 'Cue sheet'));
+  if (d.meta.transcript) meta.append(el('span', 'pill-tag tr', 'Transcript'));
   text.append(meta);
 
   if (d.excerpt) text.append(excerptNode(d.excerpt));
