@@ -1,9 +1,9 @@
 <li class="tape-row">
   <a href="{{ ('/tapes/' + tape.id + '/') | url }}">
-    <img src="https://archive.org/services/img/{{ tape.ia_identifier }}" alt="" width="80" height="60" loading="lazy">
+    <img src="https://archive.org/services/img/{{ tape.ia_identifier }}" alt="" width="88" height="66" loading="lazy">
     <span class="row-text">
       <span class="row-title">{{ tape.title }}</span>
-      <span class="row-meta">{{ tape.id }} · {{ browse.tapes[tape.id].display }}{% if tape.stations.length %} · {{ tape.stations | join(", ") | replace(";", ",") }}{% endif %}</span>
+      <span class="row-meta"><span class="row-id">{{ tape.id }}</span> · {{ browse.tapes[tape.id].display }}{% if tape.stations.length %} · {{ tape.stations | join(", ") | replace(";", ",") }}{% endif %}{% if tape.duration_minutes %} · {{ tape.duration_minutes | duration }}{% endif %}{% if tape.youtube and tape.youtube.length %}<span class="pill-tag yt">YouTube</span>{% endif %}{% if tape.description | hasTimestamps %}<span class="pill-tag cue">Cue sheet</span>{% endif %}</span>
     </span>
   </a>
 </li>

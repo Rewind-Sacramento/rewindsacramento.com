@@ -231,7 +231,14 @@
     setInterval(tell, 5000);
   }
   if (screen) for (const type of ['pointermove', 'pointerdown']) screen.addEventListener(type, wakeOsd);
-  document.addEventListener('keydown', wakeOsd);
+  document.addEventListener('keydown', e => {
+    wakeOsd();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'm') { toggleSound(); }
+    else if (k === 'f' && full && !full.hidden && !full.disabled) { full.click(); }
+  });
 
   // The whole screen goes fullscreen, so the on-screen text comes along.
   // iPhones only allow the video itself, in Apple's player, and only once it

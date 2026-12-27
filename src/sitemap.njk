@@ -1,0 +1,21 @@
+---
+permalink: /sitemap.xml
+eleventyExcludeFromCollections: true
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>{{ site.url }}/</loc><lastmod>{{ build.date }}</lastmod></url>
+  <url><loc>{{ site.url }}/browse/</loc><lastmod>{{ build.date }}</lastmod></url>
+  <url><loc>{{ site.url }}/search/</loc><lastmod>{{ build.date }}</lastmod></url>
+  <url><loc>{{ site.url }}/channel/</loc><lastmod>{{ build.date }}</lastmod></url>
+  <url><loc>{{ site.url }}/about/</loc><lastmod>{{ build.date }}</lastmod></url>
+  <url><loc>{{ site.url }}/give/</loc><lastmod>{{ build.date }}</lastmod></url>
+  <url><loc>{{ site.url }}/lend/</loc><lastmod>{{ build.date }}</lastmod></url>
+  {% if site.requests %}<url><loc>{{ site.url }}/request/</loc><lastmod>{{ build.date }}</lastmod></url>{% endif %}
+  {% for p in browse.pages %}
+  <url><loc>{{ site.url }}{{ p.url }}</loc></url>
+  {% endfor %}
+  {% for tape in catalog.tapes %}
+  <url><loc>{{ site.url }}/tapes/{{ tape.id }}/</loc>{% if tape.digitized %}<lastmod>{{ tape.digitized }}</lastmod>{% endif %}</url>
+  {% endfor %}
+</urlset>

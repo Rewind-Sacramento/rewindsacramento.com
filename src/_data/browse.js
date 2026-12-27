@@ -14,7 +14,8 @@
 // month when the title gives a year without one.
 //
 // Pages: /browse/ (the hub), /browse/decade/<1990s>/, /browse/year/<2002>/,
-// /browse/station/<kcra>/, /browse/type/<off-air>/, /browse/format/<vhs>/.
+// /browse/station/<kcra>/, /browse/market/<sacramento-ca>/,
+// /browse/type/<off-air>/, /browse/format/<vhs>/.
 // A tape with several stations appears under each of them once.
 
 import fs from 'node:fs';
@@ -143,9 +144,31 @@ function groupBy(tapes, keyFn) {
 const yearLabel = t => t.b.year ? String(t.b.year) : t.b.decade ? `${t.b.decade}s, year not known` : 'Date not known';
 const monthLabel = t => t.b.month ? MONTHS[t.b.month - 1] : 'Month not known';
 
+// Up to 4 related tapes per tape, scored by shared stations, year/decade, market and type.
+function buildRelated(tapes) {
+  const related = {};
+  for (const a of tapes) {
+    const aStations = new Set(a.b.stations.map(s => s.slug).filter(Boolean));
+    const scored = [];
+    for (const o of tapes) {
+      if (o.id === a.id) continue;
+      let score = 0;
+      for (const s of o.b.stations) if (s.slug && aStations.has(s.slug)) score += 3;
+      if (a.b.year && o.b.year === a.b.year) score += 2;
+      else if (a.b.decade && o.b.decade === a.b.decade) score += 1;
+      if (a.b.marketSlug && o.b.marketSlug === a.b.marketSlug) score += 1;
+      if (a.type === o.type) score += 1;
+      if (score > 0) scored.push({ score, tape: o });
+    }
+    scored.sort((x, y) => y.score - x.score || (y.tape.digitized || '').localeCompare(x.tape.digitized || '') || x.tape.id.localeCompare(y.tape.id));
+    related[a.id] = scored.slice(0, 4).map(x => x.tape);
+  }
+  return related;
+}
+
 export default function browseData() {
   const file = new URL('./catalog.json', import.meta.url);
-  if (!fs.existsSync(file)) return { pages: [], hub: null, tapes: {} };
+  if (!fs.existsSync(file)) return { pages: [], hub: null, tapes: {}, related: {} };
   const catalog = JSON.parse(fs.readFileSync(file, 'utf8'));
 
   const tapes = catalog.tapes.map(t => {
@@ -154,18 +177,31 @@ export default function browseData() {
     // For sorting search results by date: "1994-03-t0050"; a decade-only tape
     // sorts mid-decade, an undated one last; ties go by tape ID.
     d.sortKey = `${d.year ?? (d.decade ? d.decade + 5 : 9999)}-${String(d.month ?? 6).padStart(2, '0')}-${t.id}`;
-    return { ...t, b: { ...d, stations: stationList(t), typeName: TYPE_NAMES[t.type] || t.type, formatSlug: slug(t.format) } };
+    const marketName = String(t.market || '').trim();
+    const marketSlug = marketName ? slug(marketName) : '';
+    return {
+      ...t,
+      b: {
+        ...d,
+        stations: stationList(t),
+        marketName,
+        marketSlug,
+        typeName: TYPE_NAMES[t.type] || t.type,
+        formatSlug: slug(t.format)
+      }
+    };
   }).sort(byDate);
 
   const add = (map, key, extra, t) => {
     if (!map.has(key)) map.set(key, { ...extra, tapes: [] });
     map.get(key).tapes.push(t);
   };
-  const decades = new Map(), years = new Map(), stations = new Map(), types = new Map(), formats = new Map();
+  const decades = new Map(), years = new Map(), stations = new Map(), markets = new Map(), types = new Map(), formats = new Map();
   for (const t of tapes) {
     if (t.b.decade) add(decades, t.b.decade, { name: `${t.b.decade}s` }, t);
     if (t.b.year) add(years, t.b.year, { name: String(t.b.year) }, t);
     for (const s of t.b.stations) if (s.slug) add(stations, s.slug, { name: s.name }, t);
+    if (t.b.marketSlug) add(markets, t.b.marketSlug, { name: t.b.marketName }, t);
     add(types, t.type, { name: t.b.typeName }, t);
     add(formats, t.b.formatSlug, { name: t.format }, t);
   }
@@ -181,6 +217,10 @@ export default function browseData() {
   }
   for (const [s, v] of [...stations].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
     pages.push({ url: `/browse/station/${s}/`, title: `${v.name} tapes`, name: v.name, kind: 'station',
+      count: v.tapes.length, groups: groupBy(v.tapes, yearLabel) });
+  }
+  for (const [m, v] of [...markets].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
+    pages.push({ url: `/browse/market/${m}/`, title: `${v.name} tapes`, name: v.name, kind: 'market',
       count: v.tapes.length, groups: groupBy(v.tapes, yearLabel) });
   }
   for (const [k, v] of types) {
@@ -200,6 +240,7 @@ export default function browseData() {
         .map(([y, yv]) => ({ url: `/browse/year/${y}/`, name: String(y), count: yv.tapes.length }))
     })),
     stations: link('station').sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    markets: link('market').sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     types: link('type'),
     formats: link('format'),
     undated: tapes.filter(t => !t.b.decade).length
@@ -207,8 +248,9 @@ export default function browseData() {
 
   // Per-tape browse info for the tape pages, keyed by tape ID.
   const byId = Object.fromEntries(tapes.map(t => [t.id, t.b]));
-  return { pages, hub, tapes: byId };
+  const related = buildRelated(tapes);
+  return { pages, hub, tapes: byId, related };
 }
 
 // For tests only (a named export would confuse Eleventy's data loader).
-browseData._test = { isDatePhrase, titlePhrase, parsePhrase, tapeDate, displayDate, stationList };
+browseData._test = { isDatePhrase, titlePhrase, parsePhrase, tapeDate, displayDate, stationList, slug };

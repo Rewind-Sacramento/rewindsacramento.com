@@ -1,0 +1,25 @@
+---
+permalink: /feed.xml
+eleventyExcludeFromCollections: true
+---
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>{{ site.name | xmlEscape | safe }}</title>
+  <subtitle>{{ site.tagline | xmlEscape | safe }}</subtitle>
+  <link href="{{ site.url }}/feed.xml" rel="self"/>
+  <link href="{{ site.url }}/"/>
+  <updated>{{ build.time }}</updated>
+  <id>{{ site.url }}/</id>
+  <author><name>{{ site.name | xmlEscape | safe }}</name></author>
+  <icon>{{ site.url }}/img/icon-192.png</icon>
+  {%- for tape in catalog.tapes | newest(30) %}
+  {%- set tapeUrl = site.url + '/tapes/' + tape.id + '/' %}
+  <entry>
+    <title>{{ (tape.title + ' (' + tape.id + ')') | xmlEscape | safe }}</title>
+    <link href="{{ tapeUrl }}"/>
+    <id>{{ tapeUrl }}</id>
+    <updated>{{ tape.digitized }}T00:00:00Z</updated>
+    <summary>{{ (tape.description | oneLine | truncate(400)) | xmlEscape | safe }}</summary>
+  </entry>
+  {%- endfor %}
+</feed>

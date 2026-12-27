@@ -1,16 +1,20 @@
-// Tests for the date and station rules in src/_data/browse.js (cases from the
-// Dec 20, 2026 review). Run with: npm test
+// Tests for the date, station, market and cue-sheet rules in src/_data/browse.js
+// and eleventy.config.js. Run with: npm test
 import f from '../src/_data/browse.js';
-const { tapeDate, displayDate, stationList } = f._test;
+import { parseCueBlock, hasTimestamps, renderDescription, xmlEscape } from '../eleventy.config.js';
+const { tapeDate, displayDate, stationList, slug } = f._test;
 const M=["","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const w=b=>b.year?(b.month?M[b.month]+" ":"")+b.year:(b.decade?b.decade+"s":"undated");
 let bad=0;
+const assert = (desc, ok, detail = '') => {
+  if (!ok) bad++;
+  console.log(ok ? 'ok  ' : 'FAIL', desc.padEnd(36), detail);
+};
 const check=(desc, t, wantFiled, wantShown) => {
   const tt={stations:[],type:'off-air',content_date:'',content_year:null,content_month:null,date_confidence:'unknown',ia_identifier:'x',...t};
   const d=tapeDate(tt), shown=displayDate(tt,d), filed=w(d);
   const ok=filed===wantFiled && (wantShown===undefined || shown===wantShown);
-  if(!ok) bad++;
-  console.log(ok?'ok  ':'FAIL', desc.padEnd(34), '| filed', filed.padEnd(9), '| shown', JSON.stringify(shown));
+  assert(desc, ok, `| filed ${filed.padEnd(9)} | shown ${JSON.stringify(shown)}`);
 };
 check('Y2K special', {title:'Countdown to 2000 — December 1999'}, 'Dec 1999', 'December 1999');
 check('channel number', {title:'Channel 1990 Special — 1994'}, '1994', '1994');
@@ -28,9 +32,39 @@ check('no title date, tracker', {title:'KVIE — Nature', content_date:'2003', d
 check('tracker typo ignored', {title:'X — February–May 2005', content_date:'February 2, 2025'}, 'Feb 2005', 'February–May 2005');
 check('decade title, tracker year', {title:'X — 1990s', content_date:'March 1994'}, 'Mar 1994', '1990s');
 check('years past 2049 ignored', {title:'X — 2051'}, 'undated');
+
 const s1=stationList({stations:['KCRA','kcra','KTXL; KCRA','日本テレビ']});
-const sok=JSON.stringify(s1.map(x=>x.name))==='["KCRA","KTXL","日本テレビ"]' && s1[2].slug==='';
-if(!sok) bad++;
-console.log(sok?'ok  ':'FAIL', 'stations de-dupe + no-slug name   |', JSON.stringify(s1));
+assert('stations de-dupe + no-slug name', JSON.stringify(s1.map(x=>x.name))==='["KCRA","KTXL","日本テレビ"]' && s1[2].slug==='');
+assert('market slug', slug('Sacramento, CA') === 'sacramento-ca' && slug('International, North America') === 'international-north-america');
+
+// Cue sheet parser tests
+const sampleCue = `Program start times:
+0:00:03 KCRA 3: NBC Nightly News
+0:08:01 Decision 2004
+1:09:19 Ask This Old House:
+sticking closet doors`;
+const parsed = parseCueBlock(sampleCue);
+assert('cue block parses heading & 3 rows', parsed && parsed.heading === 'Program start times' && parsed.entries.length === 3);
+assert('cue seconds & soft-wrap join', parsed && parsed.entries[2].seconds === 4159 && parsed.entries[2].text.includes('sticking closet doors'));
+
+const rangeCue = `Contents:
+00:00–00:10 — Tracking bumper
+00:11–00:17 — Distributor slide
+00:22–07:23 — "The Magnetic Telescope"`;
+const parsedRange = parseCueBlock(rangeCue);
+assert('cue range parses start/end times', parsedRange && parsedRange.entries[2].seconds === 22 && parsedRange.entries[2].endTime === '07:23');
+
+assert('plain prose not mistaken for cues', !hasTimestamps('Recorded around 5:30 PM on KCRA.\n\nAnother paragraph at 6:00 PM.'));
+assert('clock-time TV schedule rejected', !hasTimestamps('5:00 PM KCRA 3 News\n6:00 PM NBC Nightly News\n7:00 PM Wheel of Fortune'));
+assert('clock-time range rejected', parseCueBlock('5:00–6:00 PM News\n6:00–7:00 PM Sports\n7:00–8:00 PM Weather') === null);
+assert('xmlEscape strips control chars', xmlEscape('A & B\x07\x0B <c>') === 'A &amp; B &lt;c&gt;');
+assert('hasTimestamps detects cue block', hasTimestamps(`Intro.\n\n${sampleCue}`));
+
+const xssHtml = renderDescription(`Contents:\n0:00 — <script>alert(1)</script>\n0:10 — Safe\n0:20 — End`, 'good-ia-id');
+assert('renderDescription escapes HTML', xssHtml.includes('&lt;script&gt;') && !xssHtml.includes('<script>') && xssHtml.includes('https://archive.org/details/good-ia-id?start=10'));
+
+const badIaHtml = renderDescription(rangeCue, 'bad/id?x=1');
+assert('renderDescription rejects bad IA id', !badIaHtml.includes('archive.org/details/bad') && badIaHtml.includes('<span class="cue-time">'));
+
 console.log(bad ? bad + ' FAILED' : 'all passed');
 if (bad) process.exit(1);

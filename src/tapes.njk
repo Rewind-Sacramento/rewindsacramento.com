@@ -8,9 +8,26 @@ permalink: "/tapes/{{ tape.id }}/"
 eleventyComputed:
   title: "{{ tape.title | safe }}"
   description: "{{ tape.description | safe }}"
+  ogImage: "https://archive.org/services/img/{{ tape.ia_identifier }}"
+  ogType: "video.other"
 ---
 {%- set iaUrl = "https://archive.org/details/" + tape.ia_identifier -%}
 {%- set b = browse.tapes[tape.id] -%}
+{%- set related = browse.related[tape.id] -%}
+{%- set hasCues = tape.description | hasTimestamps -%}
+{%- set ld = {
+  "@context": "https://schema.org",
+  "@type": "VideoObject",
+  name: tape.title,
+  description: (tape.description | truncate(300)),
+  thumbnailUrl: "https://archive.org/services/img/" + tape.ia_identifier,
+  uploadDate: tape.digitized or undefined,
+  duration: (tape.duration_minutes | isoDuration) or undefined,
+  url: site.url + "/tapes/" + tape.id + "/",
+  embedUrl: "https://archive.org/embed/" + tape.ia_identifier,
+  sameAs: iaUrl
+} -%}
+<script type="application/ld+json">{{ ld | jsonLd | safe }}</script>
 <article class="tape" data-pagefind-body>
   {#- Search filters and result details for Pagefind; not part of the indexed text. #}
   {#- Network and market are searchable even when the description doesn't name them. #}
@@ -19,21 +36,33 @@ eleventyComputed:
     {%- if b.decade %}<span data-pagefind-filter="decade">{{ b.decade }}s</span>{% endif %}
     {%- if b.year %}<span data-pagefind-filter="year">{{ b.year }}</span>{% endif %}
     {%- for s in b.stations %}<span data-pagefind-filter="station">{{ s.name }}</span>{% endfor %}
+    {%- if b.marketName %}<span data-pagefind-filter="market">{{ b.marketName }}</span>{% endif %}
     <span data-pagefind-filter="type">{{ b.typeName }}</span>
     <span data-pagefind-filter="format">{{ tape.format }}</span>
     <span data-pagefind-meta="tape">{{ tape.id }}</span>
     <span data-pagefind-meta="date">{{ b.display }}</span>
     <span data-pagefind-meta="ia">{{ tape.ia_identifier }}</span>
+    {%- if tape.duration_minutes %}<span data-pagefind-meta="duration">{{ tape.duration_minutes | duration }}</span>{% endif %}
+    {%- if tape.youtube and tape.youtube.length %}<span data-pagefind-meta="youtube">1</span>{% endif %}
+    {%- if hasCues %}<span data-pagefind-meta="cues">1</span>{% endif %}
     <span data-pagefind-sort="date">{{ b.sortKey }}</span>
+    <span data-pagefind-sort="digitized">{{ tape.digitized or "0000-00-00" }}-{{ tape.id }}</span>
   </div>
-  <p class="tape-id" data-pagefind-ignore>{{ tape.id }} · <a href="{{ ('/browse/type/' + tape.type + '/') | url }}">{{ tape.type | typeLabel }}</a> · <a href="{{ ('/browse/format/' + b.formatSlug + '/') | url }}">{{ tape.format }}</a></p>
-  <h1>{{ tape.title }}</h1>
+  <p class="tape-id" data-pagefind-ignore>
+    <span class="tape-badge">{{ tape.id }}</span>
+    <span>·</span>
+    <a href="{{ ('/browse/type/' + tape.type + '/') | url }}">{{ tape.type | typeLabel }}</a>
+    <span>·</span>
+    <a href="{{ ('/browse/format/' + b.formatSlug + '/') | url }}">{{ tape.format }}</a>
+    {% if hasCues %}<span class="pill-tag cue">Cue sheet</span>{% endif %}
+  </p>
+  <h1 data-pagefind-meta="title">{{ tape.title }}</h1>
 
   <dl class="facts" data-pagefind-ignore>
     <dt>Date</dt><dd>{{ b.display }}{% if b.year %} · <a href="{{ ('/browse/year/' + b.year + '/') | url }}">more from {{ b.year }}</a>{% elif b.decade %} · <a href="{{ ('/browse/decade/' + b.decade + 's/') | url }}">more from the {{ b.decade }}s</a>{% endif %}</dd>
     {% if b.stations.length %}<dt>{{ "Stations" if b.stations.length > 1 else "Station" }}</dt><dd>{% for s in b.stations %}{% if s.slug %}<a href="{{ ('/browse/station/' + s.slug + '/') | url }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
     {% if tape.network %}<dt>Network</dt><dd>{{ tape.network }}</dd>{% endif %}
-    {% if tape.market %}<dt>Market</dt><dd>{{ tape.market }}</dd>{% endif %}
+    {% if tape.market %}<dt>Market</dt><dd>{% if b.marketSlug %}<a href="{{ ('/browse/market/' + b.marketSlug + '/') | url }}">{{ tape.market }}</a>{% else %}{{ tape.market }}{% endif %}</dd>{% endif %}
     {% if tape.duration_minutes %}<dt>Length</dt><dd>{{ tape.duration_minutes | duration }}</dd>{% endif %}
     {% if tape.recording_speed and tape.recording_speed != "unknown" %}<dt>Speed</dt><dd>{{ tape.recording_speed }}</dd>{% endif %}
     {% if tape.digitized %}<dt>Digitized</dt><dd>{{ tape.digitized }}</dd>{% endif %}
@@ -63,7 +92,17 @@ eleventyComputed:
   {% if tape.description %}
   <section class="description">
     <h2 data-pagefind-ignore>About this tape</h2>
-    {{ tape.description | paragraphs | safe }}
+    {% if hasCues %}<p class="cue-note" data-pagefind-ignore>Click any timestamp below to jump directly to that moment on the Internet Archive.</p>{% endif %}
+    {{ tape.description | renderDescription(tape.ia_identifier) | safe }}
+  </section>
+  {% endif %}
+
+  {% if related and related.length %}
+  <section class="related" data-pagefind-ignore>
+    <h2>Related tapes</h2>
+    <ul class="tape-list">
+      {% for tape in related %}{% include "tape-row.njk" %}{% endfor %}
+    </ul>
   </section>
   {% endif %}
 

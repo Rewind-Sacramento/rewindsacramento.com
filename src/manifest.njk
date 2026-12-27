@@ -1,0 +1,17 @@
+---
+permalink: /manifest.webmanifest
+eleventyExcludeFromCollections: true
+---
+{
+  "name": "{{ site.name }}",
+  "short_name": "Rewind Sac",
+  "description": "{{ site.tagline }}",
+  "start_url": "{{ '/' | url }}",
+  "display": "standalone",
+  "background_color": "#101228",
+  "theme_color": "#14173c",
+  "icons": [
+    { "src": "{{ '/img/icon-192.png' | url }}", "sizes": "192x192", "type": "image/png" },
+    { "src": "{{ '/img/icon-512.png' | url }}", "sizes": "512x512", "type": "image/png" }
+  ]
+}

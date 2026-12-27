@@ -5,27 +5,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com; frame-src https://archive.org https://www.youtube-nocookie.com; script-src 'self'{% if searchPage %} 'wasm-unsafe-eval'{% endif %};{% if channelPage %} media-src https://archive.org https://*.archive.org;{% endif %} connect-src 'self' {{ site.goatcounter }}; style-src 'self'; base-uri 'none'; form-action {% if requestPage and site.requests %}'self' {{ site.requests }}{% else %}'none'{% endif %}">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>{% if title %}{{ title }} · {% endif %}{{ site.name }}</title>
-  {% if description %}<meta name="description" content="{{ description | truncate(160) }}">{% endif %}
+  <meta name="theme-color" content="#14173c">
+  {%- set pageTitle = (title + ' · ' + site.name) if title else site.name -%}
+  {%- set metaDesc = (description or site.tagline) | oneLine | truncate(160) -%}
+  {%- set canonicalUrl = site.url + page.url -%}
+  {%- set shareImage = ogImage or (site.url + '/img/og-banner.jpg') -%}
+  <title>{{ pageTitle }}</title>
+  <meta name="description" content="{{ metaDesc }}">
+  {% if page.url != '/404.html' %}<link rel="canonical" href="{{ canonicalUrl }}">{% endif %}
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ '/img/favicon-32.png' | url }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ '/img/apple-touch-icon.png' | url }}">
+  <link rel="manifest" href="{{ '/manifest.webmanifest' | url }}">
+  <link rel="alternate" type="application/atom+xml" title="{{ site.name }} — Recently digitized tapes" href="{{ '/feed.xml' | url }}">
+  <meta property="og:site_name" content="{{ site.name }}">
+  <meta property="og:type" content="{{ ogType or 'website' }}">
+  <meta property="og:title" content="{{ pageTitle }}">
+  <meta property="og:description" content="{{ metaDesc }}">
+  <meta property="og:url" content="{{ canonicalUrl }}">
+  <meta property="og:image" content="{{ shareImage }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ pageTitle }}">
+  <meta name="twitter:description" content="{{ metaDesc }}">
+  <meta name="twitter:image" content="{{ shareImage }}">
+  <link rel="preload" href="{{ '/fonts/vt323-latin.woff2' | url }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ '/css/site.css' | url }}">
-  {% if homePage %}<link rel="preload" href="{{ '/fonts/vt323-latin.woff2' | url }}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ '/css/home.css' | url }}">{% endif %}
+  {% if homePage %}<link rel="stylesheet" href="{{ '/css/home.css' | url }}">{% endif %}
 </head>
 <body{% if homePage %} class="home"{% endif %}>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
-    <a class="brand" href="{{ '/' | url }}">Rewind <span>Sacramento</span></a>
-    <nav>
-      <a href="{{ '/browse/' | url }}">Browse</a>
-      <a href="{{ '/search/' | url }}">Search</a>
-      <a href="{{ '/about/' | url }}">About</a>
+    <a class="brand" href="{{ '/' | url }}">
+      <img class="brand-mark" src="{{ '/img/logo-64.png' | url }}" alt="" width="32" height="32">
+      <span><b>Rewind</b> Sacramento</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="{{ '/browse/' | url }}"{% if page.url and page.url.startsWith('/browse/') %} aria-current="page"{% endif %}>Browse</a>
+      <a href="{{ '/search/' | url }}"{% if page.url == '/search/' %} aria-current="page"{% endif %}>Search</a>
+      <a href="{{ '/channel/' | url }}"{% if page.url == '/channel/' %} aria-current="page"{% endif %}>Rewind TV</a>
+      {% if site.requests %}<a href="{{ '/request/' | url }}"{% if page.url and page.url.startsWith('/request/') %} aria-current="page"{% endif %}>Request</a>{% endif %}
+      <a href="{{ '/about/' | url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a>
     </nav>
   </header>
-  <main>
+  <main id="main">
     {{ content | safe }}
   </main>
   <footer class="site-footer">
     <p><a href="{{ '/give/' | url }}">Give tapes</a> · <a href="{{ '/lend/' | url }}">Lend tapes</a>{% if site.requests %} · <a href="{{ '/request/' | url }}">Looking for something?</a>{% endif %}</p>
-    <p><a href="{{ '/channel/' | url }}">Rewind TV schedule</a> · <a href="{{ site.archive }}">Our tapes on the Internet Archive</a> · <a href="{{ site.youtube }}">YouTube</a></p>
+    <p><a href="{{ '/channel/' | url }}">Rewind TV schedule</a> · <a href="{{ site.archive }}">Internet Archive</a> · <a href="{{ site.youtube }}">YouTube</a> · <a href="{{ '/feed.xml' | url }}">RSS feed</a></p>
     <p>Videos are hosted by the <a href="https://archive.org/">Internet Archive</a>. All content belongs to its original rights holders; tapes are digitized for preservation and research.</p>
     <p class="built">Site rebuilt {{ build.date }}.</p>
   </footer>
