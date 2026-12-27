@@ -12,9 +12,14 @@ const input = document.getElementById('q');
 const status = document.getElementById('search-status');
 const list = document.getElementById('search-results');
 const more = document.getElementById('search-more');
-const selects = [...form.querySelectorAll('select')];
+const starters = document.getElementById('search-starters');
+const requestCta = document.getElementById('search-request-cta');
+const sortSelect = document.getElementById('search-sort');
+const filterSelects = [...form.querySelectorAll('select:not(#search-sort)')];
 const base = form.dataset.base || '/';
+const hasRequests = form.dataset.requests === '1';
 const browseUrl = `${base}browse/`;
+const requestUrl = `${base}request/`;
 const PAGE = 30;
 const IA_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
@@ -40,10 +45,26 @@ function setStatus(text, withBrowseLink) {
   }
 }
 
+function updateRequestCta(query, count) {
+  if (!requestCta || !hasRequests || !query) {
+    if (requestCta) requestCta.hidden = true;
+    return;
+  }
+  requestCta.replaceChildren();
+  const lead = count === 0
+    ? `Nothing online yet for “${query}”. `
+    : `Didn’t find the exact tape for “${query}”? `;
+  const a = el('a', null, 'Ask us to watch for it');
+  a.href = `${requestUrl}?want=${encodeURIComponent(query)}`;
+  requestCta.append(lead, a, ' and get an email if it turns up on a future tape.');
+  requestCta.hidden = false;
+}
+
 function fail() {
   searchGen++;
   list.replaceChildren();
   more.hidden = true;
+  if (requestCta) requestCta.hidden = true;
   setStatus('Search isn’t available right now.', true);
 }
 
@@ -74,11 +95,19 @@ function row(d) {
   a.href = href;
   const img = el('img');
   img.alt = '';
-  img.width = 80; img.height = 60; img.loading = 'lazy';
+  img.width = 88; img.height = 66; img.loading = 'lazy';
   if (IA_ID.test(d.meta.ia || '')) img.src = `https://archive.org/services/img/${d.meta.ia}`;
   const text = el('span', 'row-text');
   text.append(el('span', 'row-title', d.meta.title || d.url));
-  text.append(el('span', 'row-meta', [d.meta.tape, d.meta.date].filter(Boolean).join(' · ')));
+
+  const meta = el('span', 'row-meta');
+  if (d.meta.tape) meta.append(el('span', 'row-id', d.meta.tape));
+  const rest = [d.meta.date, d.meta.duration].filter(Boolean).join(' · ');
+  if (rest) meta.append((d.meta.tape ? ' · ' : '') + rest);
+  if (d.meta.youtube) meta.append(el('span', 'pill-tag yt', 'YouTube'));
+  if (d.meta.cues) meta.append(el('span', 'pill-tag cue', 'Cue sheet'));
+  text.append(meta);
+
   if (d.excerpt) text.append(excerptNode(d.excerpt));
   a.append(img, text);
   li.append(a);
@@ -121,14 +150,23 @@ async function showMore(fromButton) {
 
 function currentFilters() {
   const f = {};
-  for (const s of selects) if (s.value) f[s.name] = s.value;
+  for (const s of filterSelects) if (s.value) f[s.name] = s.value;
   return f;
+}
+
+function sortOption(hasQuery) {
+  const v = sortSelect ? sortSelect.value : '';
+  if (v === 'date-asc') return { date: 'asc' };
+  if (v === 'date-desc') return { date: 'desc' };
+  if (v === 'digitized-desc') return { digitized: 'desc' };
+  return hasQuery ? undefined : { date: 'asc' };
 }
 
 function syncUrl() {
   const p = new URLSearchParams();
   if (input.value.trim()) p.set('q', input.value.trim());
   for (const [k, v] of Object.entries(currentFilters())) p.set(k, v);
+  if (sortSelect && sortSelect.value) p.set('sort', sortSelect.value);
   const qs = p.toString();
   history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
 }
@@ -138,14 +176,17 @@ async function run() {
   syncUrl();
   const q = input.value.trim();
   const filters = currentFilters();
-  if (!q && !Object.keys(filters).length) {
+  const active = Boolean(q || Object.keys(filters).length);
+  if (starters) starters.hidden = active;
+  if (!active) {
     results = []; shown = 0;
     list.replaceChildren(); more.hidden = true; setStatus('');
+    updateRequestCta('', 0);
     return;
   }
   try {
-    // With words, best matches first; with filters only, oldest first.
-    const opts = q ? { filters } : { filters, sort: { date: 'asc' } };
+    const sort = sortOption(Boolean(q));
+    const opts = sort ? { filters, sort } : { filters };
     const search = await pagefind.debouncedSearch(q || null, opts, 250);
     if (search === null || gen !== searchGen) return; // a newer search took over
     results = search.results;
@@ -153,6 +194,7 @@ async function run() {
     loading = false;
     list.replaceChildren();
     more.hidden = true;
+    updateRequestCta(q, results.length);
     if (!results.length) { setStatus('No tapes match.', true); return; }
     await showMore(false);
   } catch {
@@ -178,7 +220,9 @@ async function start() {
     const f = await pagefind.filters();
     const byName = (a, b) => a[0].localeCompare(b[0]);
     const byCount = (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]);
-    for (const s of selects) fill(s, f[s.name], s.name === 'station' ? byCount : byName);
+    for (const s of filterSelects) {
+      fill(s, f[s.name], s.name === 'station' || s.name === 'market' ? byCount : byName);
+    }
   } catch {
     fail();
     return;
@@ -186,11 +230,28 @@ async function start() {
 
   const p = new URLSearchParams(location.search);
   if (!input.value && p.get('q')) input.value = p.get('q');
-  for (const s of selects) if (p.get(s.name) && [...s.options].some(o => o.value === p.get(s.name))) s.value = p.get(s.name);
+  for (const s of filterSelects) if (p.get(s.name) && [...s.options].some(o => o.value === p.get(s.name))) s.value = p.get(s.name);
+  if (sortSelect && p.get('sort') && [...sortSelect.options].some(o => o.value === p.get('sort'))) sortSelect.value = p.get('sort');
 
   input.addEventListener('input', run);
-  for (const s of selects) s.addEventListener('change', run);
+  for (const s of filterSelects) s.addEventListener('change', run);
+  if (sortSelect) sortSelect.addEventListener('change', run);
   more.addEventListener('click', () => showMore(true));
+
+  if (starters) {
+    starters.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-query], button[data-decade]');
+      if (!btn) return;
+      input.value = btn.dataset.query || '';
+      for (const s of filterSelects) s.value = '';
+      if (btn.dataset.decade) {
+        const dec = form.querySelector('select[name="decade"]');
+        if (dec && [...dec.options].some(o => o.value === btn.dataset.decade)) dec.value = btn.dataset.decade;
+      }
+      run();
+    });
+  }
+
   if (input.value || Object.keys(currentFilters()).length) run();
   else input.focus(); // only on a fresh visit; a shared search keeps focus at the top
 }

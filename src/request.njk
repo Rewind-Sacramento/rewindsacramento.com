@@ -42,6 +42,7 @@ requestPage: true
   <li>Every email has a link to stop and delete a request. A request is also deleted after a year or five emails, whichever comes first.</li>
   <li>Once you have no requests left, your address is deleted within about two days. Cloudflare's backups can hold it for about another week.</li>
 </ul>
+<script src="{{ '/js/request.js' | url }}" defer></script>
 {% else %}
 <p><strong>Requests aren't open yet.</strong> Please check back soon.</p>
 {% endif %}
