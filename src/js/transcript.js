@@ -17,7 +17,8 @@
 
   function renderHighlighted(span, raw, terms) {
     if (!terms.length) { span.textContent = raw; return; }
-    const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const sorted = [...new Set(terms)].sort((a, b) => b.length - a.length);
+    const escaped = sorted.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const re = new RegExp(`(${escaped.join('|')})`, 'gi');
     const frag = document.createDocumentFragment();
     let last = 0;

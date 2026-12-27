@@ -1,5 +1,6 @@
 // Checked public transcripts for rewindsacramento.com, read from
-// src/_data/transcripts/<id>.txt (populated at build time from rewind-catalog).
+// transcripts/<id>.txt at the repo root (populated at build time from
+// rewind-catalog, kept outside src/_data/ so Eleventy never imports it).
 // Never reads home-video (h####) IDs.
 
 import fs from 'node:fs';
@@ -35,7 +36,7 @@ function parseTranscript(text) {
 }
 
 export default function transcriptsData() {
-  const dir = fileURLToPath(new URL('./transcripts/', import.meta.url));
+  const dir = fileURLToPath(new URL('../../transcripts/', import.meta.url));
   if (!fs.existsSync(dir)) return {};
   const out = {};
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -4,9 +4,9 @@
   "description": "Public catalog of Rewind Sacramento tapes on the Internet Archive",
   "type": "module",
   "scripts": {
-    "check": "node scripts/check-catalog.js src/_data/catalog.json src/_data/transcripts",
+    "check": "node scripts/check-catalog.js src/_data/catalog.json transcripts",
     "test": "node scripts/test-browse.mjs && node scripts/test-schedule.mjs && node --no-warnings worker/test.mjs",
-    "build": "npm run check && npm test && eleventy && pagefind --site _site",
+    "build": "npm run check && npm test && eleventy && pagefind --site _site --exclude-selectors \".cue-time,.tr-time\"",
     "serve": "npm run check && eleventy --serve"
   },
   "devDependencies": {

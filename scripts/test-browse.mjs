@@ -2,7 +2,7 @@
 // and eleventy.config.js. Run with: npm test
 import f from '../src/_data/browse.js';
 import trData from '../src/_data/transcripts.js';
-import { parseCueBlock, hasTimestamps, renderDescription } from '../eleventy.config.js';
+import { parseCueBlock, hasTimestamps, renderDescription, xmlEscape } from '../eleventy.config.js';
 const { tapeDate, displayDate, stationList, slug } = f._test;
 const { parseTranscript } = trData._test;
 const M=["","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -57,6 +57,9 @@ const parsedRange = parseCueBlock(rangeCue);
 assert('cue range parses start/end times', parsedRange && parsedRange.entries[2].seconds === 22 && parsedRange.entries[2].endTime === '07:23');
 
 assert('plain prose not mistaken for cues', !hasTimestamps('Recorded around 5:30 PM on KCRA.\n\nAnother paragraph at 6:00 PM.'));
+assert('clock-time TV schedule rejected', !hasTimestamps('5:00 PM KCRA 3 News\n6:00 PM NBC Nightly News\n7:00 PM Wheel of Fortune'));
+assert('clock-time range rejected', parseCueBlock('5:00–6:00 PM News\n6:00–7:00 PM Sports\n7:00–8:00 PM Weather') === null);
+assert('xmlEscape strips control chars', xmlEscape('A & B\x07\x0B <c>') === 'A &amp; B &lt;c&gt;');
 assert('hasTimestamps detects cue block', hasTimestamps(`Intro.\n\n${sampleCue}`));
 
 const xssHtml = renderDescription(`Contents:\n0:00 — <script>alert(1)</script>\n0:10 — Safe\n0:20 — End`, 'good-ia-id');

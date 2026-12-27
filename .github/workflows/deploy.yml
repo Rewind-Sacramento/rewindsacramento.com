@@ -75,10 +75,35 @@ jobs:
           fi
           git fetch --no-tags --depth=1 "$CATALOG_REPO" refs/heads/main
           git show FETCH_HEAD:catalog.json > src/_data/catalog.json
-          rm -rf src/_data/transcripts
-          mkdir -p src/_data/transcripts
-          if git ls-tree --name-only FETCH_HEAD transcripts | grep -qx transcripts; then
-            git archive FETCH_HEAD transcripts | tar -x -C src/_data
+          rm -rf transcripts
+          mkdir -p transcripts
+          tr_root=$(git ls-tree FETCH_HEAD transcripts || true)
+          if [ -n "$tr_root" ]; then
+            echo "$tr_root" | grep -qE '^040000 tree [0-9a-f]{40}[[:space:]]+transcripts$' || {
+              echo "::error::Unexpected transcripts entry in rewind-catalog."
+              exit 1
+            }
+            total_bytes=0
+            while IFS= read -r line; do
+              [ -n "$line" ] || continue
+              if [[ "$line" =~ ^100644\ blob\ [0-9a-f]{40}[[:space:]]+([0-9]+)[[:space:]]+transcripts/([tcb][0-9]{4}\.txt)$ ]]; then
+                size="${BASH_REMATCH[1]}"
+                name="${BASH_REMATCH[2]}"
+                if [ "$size" -eq 0 ] || [ "$size" -gt 5242880 ]; then
+                  echo "::error::Invalid transcript size for $name ($size bytes)."
+                  exit 1
+                fi
+                total_bytes=$((total_bytes + size))
+                if [ "$total_bytes" -gt 209715200 ]; then
+                  echo "::error::Total transcript size exceeds 200 MB."
+                  exit 1
+                fi
+                git show "FETCH_HEAD:transcripts/$name" > "transcripts/$name"
+              else
+                echo "::error::Disallowed entry inside rewind-catalog transcripts tree."
+                exit 1
+              fi
+            done < <(git ls-tree -l FETCH_HEAD transcripts/)
           fi
           echo "present=true" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"

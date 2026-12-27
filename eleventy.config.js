@@ -6,6 +6,7 @@ const IA_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 // Matches lines starting with a timestamp like "0:00:03 ...", "0:28 — ...",
 // or "00:22–07:23 — ...".
 const CUE_LINE = /^(\d{1,2}:\d{2}(?::\d{2})?)(?:\s*[–—-]\s*(\d{1,2}:\d{2}(?::\d{2})?))?(?:\s*[–—-]\s*|\s+)(.+)$/;
+const CLOCK_AMPM = /^(?:a\.?m\.?|p\.?m\.?)\b/i;
 const CUE_HEADING = /^(?:program start times|tape contents|contents|timestamps|segments|chapter list)\s*:$/i;
 
 function esc(s) {
@@ -36,14 +37,14 @@ export function parseCueBlock(block) {
   const entries = [];
   for (let i = startIdx; i < rawLines.length; i++) {
     const m = CUE_LINE.exec(rawLines[i]);
-    if (m) {
+    if (m && !CLOCK_AMPM.test(m[3].trim())) {
       entries.push({
         time: m[1],
         endTime: m[2] || '',
         seconds: toSeconds(m[1]),
         text: m[3].trim()
       });
-    } else if (entries.length) {
+    } else if (entries.length && !m) {
       entries[entries.length - 1].text += ' ' + rawLines[i];
     } else {
       return null;
@@ -73,6 +74,13 @@ export function renderDescription(text, iaIdentifier) {
     }).join('\n');
     return `${head}<ol class="cue-sheet">\n${items}\n</ol>`;
   }).join('\n');
+}
+
+export function xmlEscape(s) {
+  return String(s ?? '')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 
 export default function (eleventyConfig) {
@@ -127,8 +135,7 @@ export default function (eleventyConfig) {
   eleventyConfig.addFilter('newest', (tapes, n) =>
     [...tapes].filter(t => t.digitized).sort((a, b) => b.digitized.localeCompare(a.digitized) || b.id.localeCompare(a.id)).slice(0, n));
 
-  eleventyConfig.addFilter('xmlEscape', s =>
-    String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'));
+  eleventyConfig.addFilter('xmlEscape', xmlEscape);
 
   eleventyConfig.addFilter('oneLine', s =>
     String(s ?? '').replace(/\s+/g, ' ').trim());

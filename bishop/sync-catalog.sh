@@ -3,8 +3,8 @@
 # a non-root user's crontab at 3:15 AM, after the NAS writes the catalog at 2:45 AM.
 #
 #   1. Fetch catalog.json from rewind-tracker's /api/public/catalog.json, plus
-#      any checked public transcripts listed with has_transcript=true from
-#      /api/public/transcripts/<id>.txt.
+#      any opted-in public transcripts listed with has_transcript=true from
+#      /api/public/transcripts/<id>.txt (verifying text/plain Content-Type).
 #   2. Run the site repo's scripts/check-catalog.js (from main, fetched
 #      read-only over HTTPS) on them, in a throwaway container with no network.
 #      If it fails, nothing is pushed. The check has to happen here: the
@@ -22,7 +22,7 @@
 #   TRACKER_URL=http://<nas>:3456
 #   NODE_IMAGE=node:22-alpine@sha256:<digest>   (pulled by hand, never here)
 #   KUMA_PUSH_URL=http://<kuma>/api/push/<token> (optional, no "?" part)
-# DRY_RUN=1 in the environment does everything except push and ping.
+# DRY_RUN=1 in the environment does everything except write/push and ping.
 # The log never holds catalog content: status lines and counts only.
 
 set -euo pipefail
@@ -35,7 +35,7 @@ SITE_REPO="$BASE/site.git"         # bare clone of rewindsacramento.com (HTTPS, 
 LOG="$BASE/sync.log"
 KEY="$HOME/.ssh/rewind_catalog_deploy"
 MAX_BYTES=10485760                 # same cap as check-catalog.js
-MAX_TRANSCRIPT_BYTES=5242880       # 5 MB per checked transcript
+MAX_TRANSCRIPT_BYTES=5242880       # 5 MB per public transcript
 export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20"
 export GIT_TERMINAL_PROMPT=0
 
@@ -67,19 +67,24 @@ mkdir -p "$WORK/transcripts"
 chmod 755 "$WORK" "$WORK/transcripts"
 chmod 644 "$WORK/catalog.json"
 
-# 1b. fetch any checked public transcripts listed in catalog.json
+# 1b. fetch any opted-in public transcripts listed in catalog.json
 mapfile -t transcript_ids < <(
   docker run --rm --pull never --network none --read-only \
     --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges \
     --pids-limit 64 --memory 256m \
     -v "$WORK:/w:ro" "$NODE_IMAGE" node -e \
-    'const c=JSON.parse(require("fs").readFileSync("/w/catalog.json","utf8"));for(const t of c.tapes||[])if(t&&t.has_transcript===true&&/^[tcb]\d{4}$/.test(t.id))console.log(t.id);' \
+    'const c=JSON.parse(require("fs").readFileSync("/w/catalog.json","utf8"));for(const t of c.tapes||[])if(t&&t.has_transcript===true&&t.type!=="home-video"&&/^[tcb]\d{4}$/.test(t.id))console.log(t.id);' \
     2>/dev/null || true
 )
 for tid in "${transcript_ids[@]}"; do
   [[ "$tid" =~ ^[tcb][0-9]{4}$ ]] || fail "unexpected transcript id, nothing pushed"
-  curl -fsS --max-time 60 --max-filesize "$MAX_TRANSCRIPT_BYTES" -o "$WORK/transcripts/$tid.txt" \
-    "$TRACKER_URL/api/public/transcripts/$tid.txt" || fail "couldn't fetch transcript $tid from the tracker"
+  ctype="$(curl -fsS --max-time 60 --max-filesize "$MAX_TRANSCRIPT_BYTES" \
+    -w '%{content_type}' -o "$WORK/transcripts/$tid.txt" \
+    "$TRACKER_URL/api/public/transcripts/$tid.txt")" || fail "couldn't fetch transcript $tid from the tracker"
+  case "${ctype,,}" in
+    text/plain*) ;;
+    *) fail "transcript $tid returned unexpected Content-Type, nothing pushed" ;;
+  esac
   chmod 644 "$WORK/transcripts/$tid.txt"
 done
 
@@ -104,9 +109,9 @@ if [ "$status" -ne 0 ]; then
 fi
 result="$(head -n 1 "$WORK/check.out")"
 [[ "$result" =~ ^check-catalog:\ ([0-9]+)\ tapes\ OK(\ \(([0-9]+)\ transcripts\))?$ ]] || fail "unexpected check result, nothing pushed"
-summary="${BASH_REMATCH[1]} tapes${BASH_REMATCH[2]}"
+summary="${BASH_REMATCH[1]} tapes${BASH_REMATCH[2]:-}"
 
-# 3. build tree and commit/push only when the tree changed
+# 3. fetch catalog repo and skip writing loose git objects on DRY_RUN
 rc=0
 git -C "$CATALOG_REPO" ls-remote --exit-code --heads origin main >/dev/null || rc=$?
 case $rc in
@@ -116,6 +121,11 @@ case $rc in
   2) has_main=0 ;;
   *) fail "git ls-remote on the catalog repo failed ($rc)" ;;
 esac
+
+if [ -n "${DRY_RUN:-}" ]; then
+  log "validated ($summary) [dry run]"
+  exit 0
+fi
 
 blob="$(git -C "$CATALOG_REPO" hash-object -w "$WORK/catalog.json")"
 tree_entries="$(printf '100644 blob %s\tcatalog.json\n' "$blob")"
@@ -131,13 +141,8 @@ fi
 tree="$(printf '%s\n' "$tree_entries" | git -C "$CATALOG_REPO" mktree)"
 
 if [ "$has_main" = 1 ] && [ "$(git -C "$CATALOG_REPO" rev-parse 'origin/main^{tree}')" = "$tree" ]; then
-  log "unchanged ($summary)${DRY_RUN:+ [dry run]}"
+  log "unchanged ($summary)"
   ping_kuma unchanged
-  exit 0
-fi
-
-if [ -n "${DRY_RUN:-}" ]; then
-  log "would push a new catalog ($summary) [dry run]"
   exit 0
 fi
 
