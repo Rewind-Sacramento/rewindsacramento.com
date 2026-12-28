@@ -1,24 +1,14 @@
-// In-page transcript filter for /tapes/<id>/.
-// Supports typing into #tr-filter to narrow lines and highlight matches safely
-// with DOM nodes, and auto-opens when arriving from Search with #find=<query>.
+// Finding words on /tapes/<id>/: one box for the shows and ads, one for the
+// transcript. Each narrows its own lines and highlights matches safely with DOM
+// nodes. Arriving from Search with #find=<query> fills in both and goes to the
+// first that has it.
 (() => {
-  const box = document.getElementById('transcript');
-  const input = document.getElementById('tr-filter');
-  const status = document.getElementById('tr-status');
-  const list = document.getElementById('tr-lines');
-  if (!box || !input || !status || !list) return;
-
-  const defaultStatus = status.textContent;
-  const rows = [...list.children].map(li => {
-    const span = li.querySelector('.tr-text');
-    const raw = span ? span.textContent : '';
-    return { li, span, raw, lower: raw.toLowerCase() };
-  });
+  const plain = s => s.toLowerCase().replace(/[‘’]/g, "'");
 
   function renderHighlighted(span, raw, terms) {
     if (!terms.length) { span.textContent = raw; return; }
     const sorted = [...new Set(terms)].sort((a, b) => b.length - a.length);
-    const escaped = sorted.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const escaped = sorted.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['‘’]"));
     const re = new RegExp(`(${escaped.join('|')})`, 'gi');
     const frag = document.createDocumentFragment();
     let last = 0;
@@ -33,55 +23,69 @@
     span.replaceChildren(frag);
   }
 
-  function applyFilter(query) {
-    const q = query.trim();
-    const terms = q ? q.toLowerCase().split(/\s+/).filter(Boolean) : [];
-    let matched = 0;
-    for (const r of rows) {
-      const ok = !terms.length || terms.every(t => r.lower.includes(t));
-      r.li.hidden = !ok;
-      if (ok) {
-        matched++;
-        if (r.span) renderHighlighted(r.span, r.raw, terms);
-      } else if (r.span && r.span.firstElementChild) {
-        r.span.textContent = r.raw;
-      }
-    }
-    if (!terms.length) {
-      status.textContent = defaultStatus;
-    } else if (matched === 0) {
-      status.textContent = `No transcript lines match “${q}”.`;
-    } else {
-      status.textContent = `Showing ${matched} of ${rows.length} lines matching “${q}”.`;
-    }
-    return matched;
-  }
+  // Returns a function that shows only the lines with every word of a query and
+  // says how many there are, or null if this page has no such list.
+  function finder(name, listId, what) {
+    const input = document.getElementById(`${name}-filter`);
+    const status = document.getElementById(`${name}-status`);
+    const list = document.getElementById(listId);
+    if (!input || !status || !list) return null;
+    const defaultStatus = status.textContent;
+    const rows = [...list.children].map(li => {
+      const span = li.querySelector('.tr-text');
+      const raw = span ? span.textContent : '';
+      return { li, span, raw, lower: plain(raw) };
+    });
 
-  let timer = null;
-  input.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => applyFilter(input.value), 120);
-  });
-  input.addEventListener('search', () => {
-    clearTimeout(timer);
-    applyFilter(input.value);
-  });
-
-  // If linked from Search with #find=<query>, open and filter when lines match.
-  const hash = location.hash || '';
-  if (hash.startsWith('#find=')) {
-    try {
-      const q = decodeURIComponent(hash.slice(6)).trim().slice(0, 200);
-      if (q) {
-        const hits = applyFilter(q);
-        if (hits > 0) {
-          input.value = q;
-          box.open = true;
-          box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else {
-          applyFilter('');
+    function apply(query) {
+      const q = query.trim();
+      const terms = plain(q).split(/\s+/).filter(Boolean);
+      let matched = 0;
+      for (const r of rows) {
+        const ok = !terms.length || terms.every(t => r.lower.includes(t));
+        r.li.hidden = !ok;
+        if (ok) {
+          matched++;
+          if (r.span) renderHighlighted(r.span, r.raw, terms);
+        } else if (r.span && r.span.firstElementChild) {
+          r.span.textContent = r.raw;
         }
       }
-    } catch { /* ignore malformed hash */ }
+      if (!terms.length) status.textContent = defaultStatus;
+      else if (matched === 0) status.textContent = `No ${what} match “${q}”.`;
+      else status.textContent = `Showing ${matched} of ${rows.length} ${what} matching “${q}”.`;
+      return matched;
+    }
+
+    let timer = null;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => apply(input.value), 120);
+    });
+    input.addEventListener('search', () => {
+      clearTimeout(timer);
+      apply(input.value);
+    });
+    return query => {
+      const hits = apply(query);
+      if (hits) input.value = query; else apply('');
+      return hits;
+    };
   }
+
+  const box = document.getElementById('transcript');
+  const inList = finder('on-tape', 'on-tape-list', 'entries');
+  const inTranscript = finder('tr', 'tr-lines', 'lines');
+
+  const hash = location.hash || '';
+  if (!hash.startsWith('#find=')) return;
+  try {
+    const q = decodeURIComponent(hash.slice(6)).trim().slice(0, 200);
+    if (!q) return;
+    const listed = inList && inList(q) > 0;
+    const said = box && inTranscript && inTranscript(q) > 0;
+    if (said) box.open = true;
+    const to = listed ? document.getElementById('on-tape') : said ? box : null;
+    if (to) to.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch { /* ignore malformed hash */ }
 })();

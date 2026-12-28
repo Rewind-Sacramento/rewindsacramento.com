@@ -42,7 +42,10 @@ const TAPE = {
 // Optional fields: may be missing (older catalogs), but if present must be valid.
 // video: the MP4s on IA that Rewind TV plays, as parts in order, with lengths in seconds.
 // has_transcript: true when a checked public transcript exists in transcripts/<id>.txt.
-const OPTIONAL = { video: ['array|null'], has_transcript: ['boolean'] };
+// contents: the shows and ads named in that transcript's checked list, with times in seconds.
+const OPTIONAL = { video: ['array|null'], has_transcript: ['boolean'], contents: ['array'] };
+const CONTENTS_KEYS = ['t', 'end', 'kind', 'text'];
+const isTime = n => Number.isInteger(n) && n >= 0 && n <= 86400;
 const VIDEO_FILE = /^[A-Za-z0-9._()\- ]+(?:\/[A-Za-z0-9._()\- ]+)*\.mp4$/;
 // Only the video URL forms the site knows how to embed.
 const YOUTUBE_URL = /^https:\/\/(?:youtu\.be\/[A-Za-z0-9_-]{11}(?:\?t=\d+s?)?|(?:www\.)?youtube\.com\/(?:watch\?v=[A-Za-z0-9_-]{11}(?:&t=\d+s?)?|(?:embed|live|shorts)\/[A-Za-z0-9_-]{11}))$/;
@@ -129,6 +132,22 @@ for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
     else if (t.has_transcript) {
       if (t.type === 'home-video' || id.startsWith('h')) fail(`${id}: home-video tape cannot have a public transcript`);
       else if (id !== '(bad id)') expectedTranscripts.add(id);
+    }
+  }
+  if (own(t, 'contents')) {
+    const list = t.contents;
+    if (t.has_transcript !== true) fail(`${id}: contents without a public transcript`);
+    if (!Array.isArray(list) || list.length < 1 || list.length > 2000) fail(`${id}: contents should be a list of 1 to 2000 entries`);
+    else {
+      let last = 0;
+      for (const c of list) {
+        if (!isObj(c) || Object.keys(c).some(k => !CONTENTS_KEYS.includes(k))) { fail(`${id}: bad contents entry`); continue; }
+        if (!isTime(c.t) || c.t < last) fail(`${id}: contents times should be in order`); else last = c.t;
+        if (c.kind === 'ads' ? !isTime(c.end) || c.end < c.t : c.kind !== 'show' || own(c, 'end')) fail(`${id}: bad contents kind or end`);
+        if (typeof c.text !== 'string' || !c.text.trim() || c.text.length > 1100 || /[\x00-\x1f]/.test(c.text)) fail(`${id}: bad contents text`);
+        // Guesses stay private. Keep this the same as UNSURE in rewind-tracker's export-public.js
+        else if (/\(\s*check\b|\bunidentified ad\b/i.test(c.text)) fail(`${id}: contents has an unchecked entry`);
+      }
     }
   }
   if (Array.isArray(t.youtube)) {
