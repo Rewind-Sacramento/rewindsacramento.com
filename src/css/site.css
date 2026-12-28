@@ -143,6 +143,20 @@ a.cue-time:hover { border-color: var(--accent); background: var(--accent-soft); 
 .cue-text { overflow-wrap: anywhere; font-size: .95rem; }
 .cue-note { font-size: .84rem; color: var(--muted); margin: -.8rem 0 1.25rem; }
 
+/* Shows and ads named on a tape */
+.on-tape { margin: 1.75rem 0; max-width: 48rem; }
+.on-tape .cue-note { margin: 0 0 .75rem; }
+.on-tape .tr-toolbar { border: 1px solid var(--line); border-radius: 8px 8px 0 0; }
+.on-tape .tr-status:empty { display: none; }
+.on-tape .cue-sheet { margin-top: 0; border-top: 0; border-radius: 0 0 8px 8px; }
+.cue-sheet li[hidden] { display: none; }
+.on-show .tr-text { font-weight: 600; }
+.on-label {
+  font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); margin-right: .3rem;
+}
+.tr-auto { margin: 0; padding: .75rem 1rem 0; font-size: .9rem; color: var(--muted); }
+
 /* Collapsible full transcript drawer */
 .transcript-box {
   margin: 1.75rem 0; background: var(--surface); border: 1px solid var(--line);

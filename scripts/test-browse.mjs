@@ -1,5 +1,10 @@
 // Tests for the date, station, market and cue-sheet rules in src/_data/browse.js
 // and eleventy.config.js. Run with: npm test
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import f from '../src/_data/browse.js';
 import trData from '../src/_data/transcripts.js';
 import { parseCueBlock, hasTimestamps, renderDescription, xmlEscape } from '../eleventy.config.js';
@@ -76,6 +81,39 @@ assert('parseTranscript parses timestamps & wraps',
   parsedTr.lines[1].seconds === 65 &&
   parsedTr.lines[1].text.includes('wrapped continuation') &&
   parsedTr.lines[2].seconds === 3723);
+
+// check-catalog.js: the show and ad list
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-catalog-'));
+  fs.mkdirSync(path.join(dir, 'tr'));
+  fs.writeFileSync(path.join(dir, 'tr', 't0001.txt'), '0:00:03 Hello\n');
+  const run = extra => {
+    const one = { all: 1, published: 1 };
+    fs.writeFileSync(path.join(dir, 'c.json'), JSON.stringify({ schema: 1,
+      totals: { ...one, by_type: { 'off-air': one }, by_format: { VHS: one }, by_stage: {} },
+      tapes: [{ id: 't0001', type: 'off-air', format: 'VHS', title: 'x', description: '', stations: [], network: '', market: '',
+        market_city: '', market_state: '', national: false, content_date: '', content_year: null, content_month: null,
+        date_confidence: 'unknown', duration_minutes: null, recording_speed: 'SP', digitized: '', ia_identifier: 'x', youtube: [],
+        has_transcript: true, ...extra }] }));
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL('./check-catalog.js', import.meta.url)), path.join(dir, 'c.json'), path.join(dir, 'tr')], { encoding: 'utf8' });
+    return r.status === 0 ? 'ok' : r.stderr;
+  };
+  const show = { t: 6, kind: 'show', text: 'Channel 3 Reports' };
+  const ads = { t: 300, end: 420, kind: 'ads', text: "Breuners, McDonald's (Big Mac)" };
+  assert('show and ad list accepted', run({ contents: [show, ads] }) === 'ok');
+  assert('no list accepted', run({}) === 'ok');
+  for (const [desc, contents] of Object.entries({
+    'guess refused': [{ ...show, text: 'Maybe (check)' }],
+    'spaced guess refused': [{ ...show, text: 'Maybe ( check)' }],
+    'unidentified ad refused': [{ ...ads, text: 'unidentified ad: a phone line' }],
+    'unknown list key refused': [{ ...show, note: 'x' }],
+    'times out of order refused': [ads, show],
+    'ads without an end refused': [{ ...ads, end: undefined }],
+    'empty list refused': []
+  })) assert(desc, /t0001: /.test(run({ contents })));
+  assert('list without a transcript refused', /contents without/.test(run({ contents: [show], has_transcript: false })));
+  fs.rmSync(dir, { recursive: true });
+}
 
 console.log(bad ? bad + ' FAILED' : 'all passed');
 if (bad) process.exit(1);

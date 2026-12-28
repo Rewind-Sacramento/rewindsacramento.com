@@ -116,6 +116,9 @@ export default function (eleventyConfig) {
     return Math.round(secs / 3600);
   });
 
+  // 3723 -> 1:02:03
+  eleventyConfig.addFilter('clock', s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+    .map((n, i) => (i ? String(n).padStart(2, '0') : n)).join(':'));
   eleventyConfig.addFilter('hasTimestamps', hasTimestamps);
   eleventyConfig.addFilter('renderDescription', renderDescription);
 
