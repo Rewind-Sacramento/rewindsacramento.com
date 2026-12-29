@@ -221,7 +221,7 @@ async function openRequests(env) {
 // Only tape IDs, archive identifiers and titles are taken. The links are built
 // here, so bishop's key can't be used to email people arbitrary links.
 export function cleanMatch(m) {
-  if (!m || !/^[0-9a-f]{24}$/.test(m.request) || !/^[tchb]\d{4}$/.test(m.tape) || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(m.ia)) return null;
+  if (!m || !/^[0-9a-f]{24}$/.test(m.request) || !/^(?:[tchb]|vc)\d{4}$/.test(m.tape) || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(m.ia)) return null;
   const title = oneLine(m.title).slice(0, 200);
   return {
     request: m.request, tape: m.tape, ia: m.ia,

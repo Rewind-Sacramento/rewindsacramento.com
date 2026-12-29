@@ -79,7 +79,7 @@ function trackerDate(t) {
 
 // "rewind-sacramento-yosemite-gift-of-creation-1988-c0054" -> 1988
 function identifierDate(t) {
-  const m = new RegExp(String.raw`-(${YEAR})(?:-(0[1-9]|1[0-2]))?-[tchb]\d{4}$`).exec(t.ia_identifier || '');
+  const m = new RegExp(String.raw`-(${YEAR})(?:-(0[1-9]|1[0-2]))?-(?:[tchb]|vc)\d{4}$`).exec(t.ia_identifier || '');
   return m ? { year: Number(m[1]), decade: Math.floor(Number(m[1]) / 10) * 10, month: m[2] ? Number(m[2]) : null } : null;
 }
 

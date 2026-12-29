@@ -73,11 +73,11 @@ mapfile -t transcript_ids < <(
     --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges \
     --pids-limit 64 --memory 256m \
     -v "$WORK:/w:ro" "$NODE_IMAGE" node -e \
-    'const c=JSON.parse(require("fs").readFileSync("/w/catalog.json","utf8"));for(const t of c.tapes||[])if(t&&t.has_transcript===true&&t.type!=="home-video"&&/^[tcb]\d{4}$/.test(t.id))console.log(t.id);' \
+    'const c=JSON.parse(require("fs").readFileSync("/w/catalog.json","utf8"));for(const t of c.tapes||[])if(t&&t.has_transcript===true&&t.type!=="home-video"&&/^(?:[tcb]|vc)\d{4}$/.test(t.id))console.log(t.id);' \
     2>/dev/null || true
 )
 for tid in "${transcript_ids[@]}"; do
-  [[ "$tid" =~ ^[tcb][0-9]{4}$ ]] || fail "unexpected transcript id, nothing pushed"
+  [[ "$tid" =~ ^([tcb]|vc)[0-9]{4}$ ]] || fail "unexpected transcript id, nothing pushed"
   ctype="$(curl -fsS --max-time 60 --max-filesize "$MAX_TRANSCRIPT_BYTES" \
     -w '%{content_type}' -o "$WORK/transcripts/$tid.txt" \
     "$TRACKER_URL/api/public/transcripts/$tid.txt")" || fail "couldn't fetch transcript $tid from the tracker"
