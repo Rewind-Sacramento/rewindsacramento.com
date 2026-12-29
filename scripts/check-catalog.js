@@ -17,7 +17,7 @@ const transcriptsDir = process.argv[3] || '';
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_TRANSCRIPT_BYTES = 5 * 1024 * 1024;
 const MAX_TOTAL_TRANSCRIPT_BYTES = 200 * 1024 * 1024;
-const PUBLIC_TRANSCRIPT_FILE = /^([tcb]\d{4})\.txt$/;
+const PUBLIC_TRANSCRIPT_FILE = /^((?:[tcb]|vc)\d{4})\.txt$/;
 
 const TOP = ['schema', 'totals', 'tapes'];
 const TOTALS = ['all', 'published', 'by_type', 'by_format', 'by_stage'];
@@ -96,7 +96,7 @@ const seen = new Set();
 const expectedTranscripts = new Set();
 for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
   if (!isObj(t)) { fail('a tape entry is not an object'); continue; }
-  const id = typeof t.id === 'string' && /^[tchb]\d{4}$/.test(t.id) ? t.id : '(bad id)';
+  const id = typeof t.id === 'string' && /^(?:[tchb]|vc)\d{4}$/.test(t.id) ? t.id : '(bad id)';
   for (const k of Object.keys(t)) if (!own(TAPE, k) && !own(OPTIONAL, k)) fail(`${id}: unknown key "${k}"`);
   for (const k of Object.keys(TAPE)) {
     const [want, max] = TAPE[k];

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PUBLIC_ID = /^([tcb]\d{4})\.txt$/;
+const PUBLIC_ID = /^((?:[tcb]|vc)\d{4})\.txt$/;
 const LINE_RE = /^(\d{1,2}:\d{2}(?::\d{2})?)\s+(.+)$/;
 
 function toSeconds(ts) {

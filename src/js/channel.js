@@ -30,7 +30,7 @@
   const full = document.getElementById('channel-full');
   const power = document.getElementById('channel-power');
   const clock = document.getElementById('channel-clock');
-  const ID = /^[tchb]\d{4}$/;
+  const ID = /^(?:[tchb]|vc)\d{4}$/;
 
   let entries = [];
   let loaded = false;

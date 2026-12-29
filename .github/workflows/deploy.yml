@@ -86,7 +86,7 @@ jobs:
             total_bytes=0
             while IFS= read -r line; do
               [ -n "$line" ] || continue
-              if [[ "$line" =~ ^100644\ blob\ [0-9a-f]{40}[[:space:]]+([0-9]+)[[:space:]]+transcripts/([tcb][0-9]{4}\.txt)$ ]]; then
+              if [[ "$line" =~ ^100644\ blob\ [0-9a-f]{40}[[:space:]]+([0-9]+)[[:space:]]+transcripts/(([tcb]|vc)[0-9]{4}\.txt)$ ]]; then
                 size="${BASH_REMATCH[1]}"
                 name="${BASH_REMATCH[2]}"
                 if [ "$size" -eq 0 ] || [ "$size" -gt 5242880 ]; then
