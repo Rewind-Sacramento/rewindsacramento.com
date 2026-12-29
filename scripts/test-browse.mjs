@@ -106,6 +106,7 @@ assert('parseTranscript parses timestamps & wraps',
   fs.renameSync(path.join(dir, 'tr', 't0001.txt'), path.join(dir, 't0001.txt'));
   assert('VHS-C tape with a transcript accepted', run({ id: 'vc0001', format: 'VHS-C' }) === 'ok');
   assert('VHS-C home video transcript refused', /home-video tape cannot/.test(run({ id: 'vc0001', format: 'VHS-C', type: 'home-video' })));
+  assert('home video refused', /home video can't be in/.test(run({ id: 'vc0001', format: 'VHS-C', type: 'home-video', has_transcript: false })));
   assert('unknown ID prefix refused', /bad tape ID/.test(run({ id: 'vx0001', format: 'VHS-C' })));
   fs.rmSync(path.join(dir, 'tr', 'vc0001.txt'));
   fs.renameSync(path.join(dir, 't0001.txt'), path.join(dir, 'tr', 't0001.txt'));

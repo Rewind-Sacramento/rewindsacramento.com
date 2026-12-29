@@ -107,6 +107,8 @@ for (const t of Array.isArray(cat.tapes) ? cat.tapes : []) {
   if (seen.has(id)) fail(`${id}: duplicate`);
   seen.add(id);
   if (!TYPES.includes(t.type)) fail(`${id}: bad type`);
+  // rewind-tracker leaves these out; a vc or b ID doesn't show one, so check here too
+  if (t.type === 'home-video') fail(`${id}: home video can't be in the public catalog`);
   if (!FORMATS.includes(t.format)) fail(`${id}: bad format`);
   if (!CONFIDENCE.includes(t.date_confidence)) fail(`${id}: bad date_confidence`);
   if (!SPEEDS.includes(t.recording_speed)) fail(`${id}: bad recording_speed`);
