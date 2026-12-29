@@ -160,6 +160,28 @@ test('duplicate and over-limit requests do not send spurious confirmation emails
   assert.equal(rows('SELECT * FROM requests').length, LIMITS.perPerson);
   assert.equal(mail.length, sentBefore);
 });
+test('new-request note to the project: once, no address, never blocks the confirm', async () => {
+  env.NOTIFY_TO = 'project@example.org';
+  const notes = () => mail.filter(m => m.to[0] === 'project@example.org');
+  const { u, id } = await confirmed();
+  assert.equal(notes().length, 1); const n = notes()[0];
+  assert.equal(n.subject, 'New website request'); assert.equal(n.key, `notify-${id}`); assert.equal(n.reply_to, undefined);
+  for (const x of ['Banjo-Rama festival', 'KCRA', '1985', id]) assert(n.text.includes(x), x);
+  assert(!/example\.com|\/mine\//i.test(n.text), 'address or private link in the note');
+  await act(u, { do: 'confirm', id });                                   // confirming twice sends one note
+  assert.equal(notes().length, 1);
+  await post({ ...ask, email: 'bo@example.com' }); const u2 = link(mail.at(-1));
+  const id2 = rows(`SELECT r.id FROM requests r JOIN people p ON p.id = r.person WHERE p.email = 'bo@example.com'`)[0].id;
+  resend = () => 'down';                                                 // Resend unreachable: the confirm still works
+  const r = await act(u2, { do: 'confirm', id: id2 }); assert.match(await r.text(), /Confirmed/);
+  assert.equal(rows('SELECT status FROM requests WHERE id = ?', id2)[0].status, 'open');
+});
+test('no NOTIFY_TO means no note; the daily cap holds', async () => {
+  await confirmed(); assert.equal(mail.length, 1);
+  env.NOTIFY_TO = 'project@example.org';
+  for (let i = 0; i < LIMITS.notifyPerDay + 2; i++) await confirmed({ want: `Tape number ${i}`, email: `p${i}@example.com` });
+  assert.equal(mail.filter(m => m.to[0] === 'project@example.org').length, LIMITS.notifyPerDay);
+});
 let bad = 0;
 for (const [n, f] of tests) { reset(); try { await f(); } catch (e) { bad++; console.error(`FAIL ${n}\n  ${e.stack.split('\n').slice(0, 4).join('\n  ')}`); } }
 console.log(bad ? `test-worker: ${bad} of ${tests.length} failed` : `test-worker: all ${tests.length} passed`);

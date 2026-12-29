@@ -6,14 +6,15 @@
 // then sends the emails through Resend. Addresses never leave Cloudflare and Resend.
 //
 // One file, no packages, so it can be pasted into Cloudflare's editor.
-// Settings: DB (D1), RESEND_API_KEY, LINK_SECRET, BISHOP_KEY (secrets), MAIL_FROM.
+// Settings: DB (D1), RESEND_API_KEY, LINK_SECRET, BISHOP_KEY (secrets), MAIL_FROM,
+// and optional NOTIFY_TO (where "new website request" notes go; empty sends none).
 // Nothing here logs what people type or their addresses.
 
 const SITE = 'https://rewindsacramento.com';
 const REPLY_TO = 'rewindsacramento@protonmail.com';
 const DAY = 86400;
 export const LIMITS = {
-  confirmPerDay: 30, matchPerDay: 60,        // together under Resend's free 100 a day
+  confirmPerDay: 30, matchPerDay: 60, notifyPerDay: 6,   // together under Resend's free 100 a day and 3,000 a month
   perIpPerDay: 5, perPerson: 5,              // form posts per address on the internet; requests per person
   emailsPerRequest: 5, tapesPerEmail: 5, peoplePerCall: 6,
   pendingSecs: 2 * DAY, openSecs: 365 * DAY, matchGapSecs: 20 * 3600
@@ -65,13 +66,13 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), { status
 
 // Sends one email. 'sent', 'refused' (definitely not sent) or 'unknown'.
 // The key makes Resend ignore a repeat, so one immediate retry is safe.
-async function email(env, to, subject, text, key) {
+async function email(env, to, subject, text, key, replyTo = REPLY_TO) {
   for (let i = 0; i < 2; i++) {
     try {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
-        body: JSON.stringify({ from: env.MAIL_FROM, to: [to], reply_to: REPLY_TO, subject, text })
+        body: JSON.stringify({ from: env.MAIL_FROM, to: [to], ...(replyTo ? { reply_to: replyTo } : {}), subject, text })
       });
       if (r.ok) return 'sent';
       if (r.status < 500) return 'refused';
@@ -178,6 +179,30 @@ const mineUrl = async (request, env, person) =>
 
 const describe = r => [r.station, r.year_from && (r.year_from === r.year_to ? r.year_from : `${r.year_from}–${r.year_to}`)].filter(Boolean).join(', ');
 
+// Tells the project a request was just confirmed. Only what was asked goes in it,
+// never the person's address. Best effort: a failure here never stops the confirm.
+async function notify(env, now, id) {
+  if (!env.NOTIFY_TO) return;
+  try {
+    if (!await take(env, now, 'notify', LIMITS.notifyPerDay)) return;
+    const r = await env.DB.prepare('SELECT want, station, year_from, year_to, created FROM requests WHERE id = ?').bind(id).first();
+    if (!r) return;
+    const when = t => new Date(t * 1000).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short' });
+    await email(env, env.NOTIFY_TO, 'New website request',
+`A new request was confirmed on rewindsacramento.com.
+
+Looking for: ${r.want}
+Station: ${r.station || 'not given'}
+Years: ${r.year_from ? (r.year_from === r.year_to ? r.year_from : `${r.year_from}–${r.year_to}`) : 'not given'}
+Asked: ${when(r.created)}
+Confirmed: ${when(now)}
+Request ID: ${id}
+
+The text above was typed by a visitor. bishop checks it against the tapes each morning.
+`, `notify-${id}`, null);
+  } catch { /* the confirm already went through */ }
+}
+
 // The private page behind the link in every email: confirm or delete requests.
 // Opening it changes nothing, so mail scanners that follow links do no harm.
 async function mine(request, env, now, person, sig) {
@@ -188,8 +213,9 @@ async function mine(request, env, now, person, sig) {
     const form = new URLSearchParams((await request.text()).slice(0, 1000));
     const id = form.get('id') || '', act = form.get('do');
     if (act === 'confirm') {
-      await env.DB.prepare(`UPDATE requests SET status = 'open', confirmed = ? WHERE id = ? AND person = ? AND status = 'pending'`).bind(now, id, person).run();
+      const c = await env.DB.prepare(`UPDATE requests SET status = 'open', confirmed = ? WHERE id = ? AND person = ? AND status = 'pending'`).bind(now, id, person).run();
       note = "Confirmed. You'll get an email if a tape may have it.";
+      if (c.meta.changes) await notify(env, now, id);
     } else if (act === 'delete') {
       await env.DB.prepare('DELETE FROM requests WHERE id = ? AND person = ?').bind(id, person).run();
       note = 'Deleted. No more emails about that one.';
