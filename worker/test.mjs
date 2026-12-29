@@ -3,7 +3,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import worker, { handle, tidy, cleanMatch, readForm, LIMITS } from './worker.js';
+import worker, { handle, tidy, cleanMatch, readForm, defang, LIMITS } from './worker.js';
 
 const schema = fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 let queries = 0;
@@ -34,6 +34,8 @@ globalThis.fetch = async (url, opts) => {
   assert.equal(url, 'https://api.resend.com/emails');
   const r = resend();
   if (r === 'down') throw new Error('network');
+  if (r === 'hang') return new Promise(() => {});                       // Resend never answers
+  assert(opts.signal instanceof AbortSignal, 'no time limit on the Resend call');
   if (r === 200) mail.push({ ...JSON.parse(opts.body), key: opts.headers['Idempotency-Key'] });
   return new Response('{}', { status: r });
 };
@@ -159,6 +161,57 @@ test('duplicate and over-limit requests do not send spurious confirmation emails
   assert.equal(r.status, 303);
   assert.equal(rows('SELECT * FROM requests').length, LIMITS.perPerson);
   assert.equal(mail.length, sentBefore);
+});
+test('new-request note to the project: once, no address, never blocks the confirm', async () => {
+  env.NOTIFY_TO = 'project@example.org';
+  const notes = () => mail.filter(m => m.to[0] === 'project@example.org');
+  const { u, id } = await confirmed();
+  assert.equal(notes().length, 1); const n = notes()[0];
+  assert.equal(n.subject, 'New website request'); assert.equal(n.key, `notify-${id}`); assert.equal(n.reply_to, undefined);
+  for (const x of ['Banjo-Rama festival', 'KCRA', '1985', id]) assert(n.text.includes(x), x);
+  assert(!/example\.com|\/mine\//i.test(n.text), 'address or private link in the note');
+  await act(u, { do: 'confirm', id });                                   // confirming twice sends one note
+  assert.equal(notes().length, 1);
+  await post({ ...ask, email: 'bo@example.com' }); const u2 = link(mail.at(-1));
+  const id2 = rows(`SELECT r.id FROM requests r JOIN people p ON p.id = r.person WHERE p.email = 'bo@example.com'`)[0].id;
+  resend = () => 'down';                                                 // Resend unreachable: the confirm still works
+  const r = await act(u2, { do: 'confirm', id: id2 }); assert.match(await r.text(), /Confirmed/);
+  assert.equal(rows('SELECT status FROM requests WHERE id = ?', id2)[0].status, 'open');
+});
+test('note: visitor text quoted with links broken, Pacific times, confirmation keeps its reply-to', async () => {
+  env.NOTIFY_TO = 'project@example.org';
+  await confirmed({ want: 'see https://rewindsacramento.com.evil.example/x now' });
+  assert.equal(mail[0].reply_to, 'rewindsacramento@protonmail.com');            // the confirmation email
+  const n = mail.find(m => m.to[0] === 'project@example.org');
+  assert.match(n.text, /Looking for: "see hxxps\[:\/\/\]rewindsacramento\[\.\]com\[\.\]evil\[\.\]example\/x now"/);
+  assert(!/https?:\/\//i.test(/Looking for: .*/.exec(n.text)[0]), 'a live link in the visitor text');
+  assert(n.text.indexOf('typed by a visitor') < n.text.indexOf('Looking for'), 'warning comes after the visitor text');
+  assert.match(n.text, /Confirmed: .* (PST|PDT)\n/);
+  assert.equal(defang('HTTP://a.b and www.c.d'), 'hxxp[://]a[.]b and www[.]c[.]d');
+});
+test('note: one per person a day, and the last one of the day says so', async () => {
+  env.NOTIFY_TO = 'project@example.org';
+  const notes = () => mail.filter(m => m.to[0] === 'project@example.org');
+  const a = await confirmed(); await post({ ...ask, want: 'Raleys jingle' }, T0 + 60);
+  const id2 = rows(`SELECT id FROM requests WHERE want LIKE 'Ral%'`)[0].id; await act(a.u, { do: 'confirm', id: id2 }, T0 + 60);
+  assert.equal(notes().length, 1);                                              // same person, same day
+  for (let i = 1; i < LIMITS.notifyPerDay; i++) await confirmed({ want: `Tape number ${i}`, email: `p${i}@example.com` });
+  assert.equal(notes().length, LIMITS.notifyPerDay);
+  assert(!/last note/.test(notes().at(-2).text)); assert.match(notes().at(-1).text, /today's last note/);
+});
+test('a stuck Resend does not hold up the confirm page', async () => {
+  env.NOTIFY_TO = 'project@example.org';
+  await post(ask); const u = link(mail[0]); const id = rows('SELECT id FROM requests')[0].id;
+  const jobs = []; resend = () => 'hang';
+  const r = await handle(new Request(u, { method: 'POST', body: new URLSearchParams({ do: 'confirm', id }).toString() }), env, T0, { waitUntil: p => jobs.push(p) });
+  assert.match(await r.text(), /Confirmed/); assert.equal(jobs.length, 1);
+  assert.equal(rows('SELECT status FROM requests')[0].status, 'open');
+});
+test('no NOTIFY_TO means no note; the daily cap holds', async () => {
+  await confirmed(); assert.equal(mail.length, 1);
+  env.NOTIFY_TO = 'project@example.org';
+  for (let i = 0; i < LIMITS.notifyPerDay + 2; i++) await confirmed({ want: `Tape number ${i}`, email: `p${i}@example.com` });
+  assert.equal(mail.filter(m => m.to[0] === 'project@example.org').length, LIMITS.notifyPerDay);
 });
 let bad = 0;
 for (const [n, f] of tests) { reset(); try { await f(); } catch (e) { bad++; console.error(`FAIL ${n}\n  ${e.stack.split('\n').slice(0, 4).join('\n  ')}`); } }
