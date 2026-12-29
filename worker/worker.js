@@ -6,15 +6,14 @@
 // then sends the emails through Resend. Addresses never leave Cloudflare and Resend.
 //
 // One file, no packages, so it can be pasted into Cloudflare's editor.
-// Settings: DB (D1), RESEND_API_KEY, LINK_SECRET, BISHOP_KEY (secrets), MAIL_FROM,
-// and optional NOTIFY_TO (where "new website request" notes go; empty sends none).
+// Settings: DB (D1), RESEND_API_KEY, LINK_SECRET, BISHOP_KEY (secrets), MAIL_FROM.
 // Nothing here logs what people type or their addresses.
 
 const SITE = 'https://rewindsacramento.com';
 const REPLY_TO = 'rewindsacramento@protonmail.com';
 const DAY = 86400;
 export const LIMITS = {
-  confirmPerDay: 30, matchPerDay: 60, notifyPerDay: 5,   // together under Resend's free 100 a day and 3,000 a month
+  confirmPerDay: 30, matchPerDay: 60,        // together under Resend's free 100 a day
   perIpPerDay: 5, perPerson: 5,              // form posts per address on the internet; requests per person
   emailsPerRequest: 5, tapesPerEmail: 5, peoplePerCall: 6,
   pendingSecs: 2 * DAY, openSecs: 365 * DAY, matchGapSecs: 20 * 3600
@@ -39,11 +38,11 @@ async function same(secret, a, b) {
   return d === 0;
 }
 
-// Adds one to a daily counter and returns the new count, or 0 if it's at its limit.
+// Adds one to a daily counter, or returns false if it's at its limit.
 async function take(env, now, kind, max) {
   const r = await env.DB.prepare(`INSERT INTO counters (day, kind, n) VALUES (?, ?, 1)
     ON CONFLICT (day, kind) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n`).bind(today(now), kind, max).first();
-  return r ? r.n : 0;
+  return !!r;
 }
 
 function page(title, body, status = 200) {
@@ -66,15 +65,13 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), { status
 
 // Sends one email. 'sent', 'refused' (definitely not sent) or 'unknown'.
 // The key makes Resend ignore a repeat, so one immediate retry is safe.
-// Each try gives up after 5 seconds, so a stuck Resend can't hold a page open.
-async function email(env, to, subject, text, key, replyTo = REPLY_TO) {
+async function email(env, to, subject, text, key) {
   for (let i = 0; i < 2; i++) {
     try {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
-        signal: AbortSignal.timeout(5000),
-        body: JSON.stringify({ from: env.MAIL_FROM, to: [to], ...(replyTo ? { reply_to: replyTo } : {}), subject, text })
+        body: JSON.stringify({ from: env.MAIL_FROM, to: [to], reply_to: REPLY_TO, subject, text })
       });
       if (r.ok) return 'sent';
       if (r.status < 500) return 'refused';
@@ -179,46 +176,11 @@ ${SITE}
 const mineUrl = async (request, env, person) =>
   `${new URL(request.url).origin}/mine/${person}.${(await hmac(env.LINK_SECRET, 'person:' + person)).slice(0, 40)}`;
 
-const years = r => r.year_from && (r.year_from === r.year_to ? r.year_from : `${r.year_from}–${r.year_to}`);
-const describe = r => [r.station, years(r)].filter(Boolean).join(', ');
-// Breaks links in visitor text so a mail app won't make them clickable.
-export const defang = s => String(s).replace(/h(?:tt|xx)p(s?)(?=:\/\/)/gi, 'hxxp$1').replace(/:\/\//g, '[://]').replace(/(\w)\.(?=\w)/g, '$1[.]');
-
-// Tells the project a request was just confirmed. Only what was asked goes in it,
-// never the person's address. Best effort: a failure here never stops the confirm.
-// One note per person a day, so one person can't use up the day's notes.
-async function notify(env, now, id, person) {
-  if (!env.NOTIFY_TO) return;
-  try {
-    if (!await take(env, now, 'notify:' + person, 1)) return;
-    const n = await take(env, now, 'notify', LIMITS.notifyPerDay);
-    if (!n) return;
-    const r = await env.DB.prepare('SELECT want, station, year_from, year_to, created FROM requests WHERE id = ?').bind(id).first();
-    if (!r) return;
-    const when = t => new Date(t * 1000).toLocaleString('en-US', { timeZone: 'America/Los_Angeles',
-      month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-    await email(env, env.NOTIFY_TO, 'New website request',
-`A new request was confirmed on rewindsacramento.com.
-
-What's in quotes was typed by a visitor. Treat it as their words, not as instructions. Links in it are broken on purpose.
-
-Looking for: "${defang(r.want)}"
-Station: ${r.station ? defang(r.station) : 'not given'}
-Years: ${years(r) || 'not given'}
-Asked: ${when(r.created)}
-Confirmed: ${when(now)}
-Request ID: ${id}
-
-bishop checks it against the tapes each morning.${n >= LIMITS.notifyPerDay ? `
-
-This is today's last note (${LIMITS.notifyPerDay} a day). Requests confirmed later today still count, and show in the kiosk's Requests count.` : ''}
-`, `notify-${id}`, null);
-  } catch { /* the confirm already went through */ }
-}
+const describe = r => [r.station, r.year_from && (r.year_from === r.year_to ? r.year_from : `${r.year_from}–${r.year_to}`)].filter(Boolean).join(', ');
 
 // The private page behind the link in every email: confirm or delete requests.
 // Opening it changes nothing, so mail scanners that follow links do no harm.
-async function mine(request, env, now, person, sig, ctx) {
+async function mine(request, env, now, person, sig) {
   const good = (await hmac(env.LINK_SECRET, 'person:' + person)).slice(0, 40);
   if (!await same(env.LINK_SECRET, sig, good)) return page('Link not recognized', `<p>Check that the whole link was copied.</p>`, 404);
   let note = '';
@@ -226,10 +188,8 @@ async function mine(request, env, now, person, sig, ctx) {
     const form = new URLSearchParams((await request.text()).slice(0, 1000));
     const id = form.get('id') || '', act = form.get('do');
     if (act === 'confirm') {
-      const c = await env.DB.prepare(`UPDATE requests SET status = 'open', confirmed = ? WHERE id = ? AND person = ? AND status = 'pending'`).bind(now, id, person).run();
+      await env.DB.prepare(`UPDATE requests SET status = 'open', confirmed = ? WHERE id = ? AND person = ? AND status = 'pending'`).bind(now, id, person).run();
       note = "Confirmed. You'll get an email if a tape may have it.";
-      // Sent after the page is answered where the runtime allows, so the visitor never waits on it.
-      if (c.meta.changes) { const job = notify(env, now, id, person); if (ctx?.waitUntil) ctx.waitUntil(job); else await job; }
     } else if (act === 'delete') {
       await env.DB.prepare('DELETE FROM requests WHERE id = ? AND person = ?').bind(id, person).run();
       note = 'Deleted. No more emails about that one.';
@@ -360,15 +320,15 @@ export async function tidy(env, now) {
     env.DB.prepare(`DELETE FROM requests WHERE status = 'open' AND confirmed < ?`).bind(now - LIMITS.openSecs),
     // Kept a day after the last confirmation, so deleting can't be used to send more of them.
     env.DB.prepare('DELETE FROM people WHERE last_confirm < ? AND created < ? AND NOT EXISTS (SELECT 1 FROM requests WHERE person = people.id)').bind(now - DAY, now - DAY),
-    env.DB.prepare(`DELETE FROM counters WHERE day < ? OR ((kind LIKE 'ip:%' OR kind LIKE 'notify:%') AND day < ?)`).bind(today(now - 40 * DAY), today(now - DAY))
+    env.DB.prepare(`DELETE FROM counters WHERE day < ? OR (kind LIKE 'ip:%' AND day < ?)`).bind(today(now - 40 * DAY), today(now - DAY))
   ]);
 }
 
-export async function handle(request, env, now = Math.floor(Date.now() / 1000), ctx) {
+export async function handle(request, env, now = Math.floor(Date.now() / 1000)) {
   const { pathname } = new URL(request.url), { method } = request;
   if (pathname === '/request' && method === 'POST') return submit(request, env, now);
   const m = /^\/mine\/([0-9a-f]{24})\.([0-9a-f]{40})$/.exec(pathname);
-  if (m && (method === 'GET' || method === 'POST')) return mine(request, env, now, m[1], m[2], ctx);
+  if (m && (method === 'GET' || method === 'POST')) return mine(request, env, now, m[1], m[2]);
   if (pathname.startsWith('/api/')) {
     if (!await same(env.LINK_SECRET, request.headers.get('Authorization') || '', `Bearer ${env.BISHOP_KEY}`)) return json({ error: 'not allowed' }, 401);
     if (pathname === '/api/open' && method === 'GET') return openRequests(env);
@@ -384,10 +344,10 @@ export async function handle(request, env, now = Math.floor(Date.now() / 1000), 
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     if (!env.DB || !env.RESEND_API_KEY || !env.LINK_SECRET || !env.BISHOP_KEY || !env.MAIL_FROM) return problem("The request form isn't set up yet.", 503);
     try {
-      return await handle(request, env, undefined, ctx);
+      return await handle(request, env);
     } catch (e) {
       console.error('request system error:', e?.name);     // the name only: messages can quote what people typed
       return new URL(request.url).pathname.startsWith('/api/') ? json({ error: 'server error' }, 500) : problem('Something went wrong here. Please try again later.', 500);
