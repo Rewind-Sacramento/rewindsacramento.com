@@ -131,7 +131,7 @@ eleventyComputed:
       {%- endfor %}
     </ol>
   </details>
-  <script src="{{ '/js/transcript.js' | url }}" defer></script>
+  <script type="module" src="{{ '/js/transcript.js' | url }}"></script>
   {% endif %}
 
   {% if related and related.length %}

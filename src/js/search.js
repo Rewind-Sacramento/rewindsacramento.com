@@ -7,6 +7,8 @@
 // search has started (including a cleared box) is thrown away, so old results
 // never land on screen and "Show more" can't mix two result lists.
 
+import { straightQuotes, otherForms } from './find-lines.js';
+
 const form = document.getElementById('search-form');
 const input = document.getElementById('q');
 const status = document.getElementById('search-status');
@@ -87,13 +89,21 @@ function safeUrl(u) {
   } catch { return null; }
 }
 
+// The tape page, told what to look for: the query, and any other forms of its
+// words that Search matched there ("promo" for "promos").
+function findLink(href, q, d) {
+  const words = String(d.content || '').split(/\s+/);
+  const forms = otherForms(q, (d.locations || []).map(i => words[i] || ''));
+  return `${href}#find=${encodeURIComponent(q)}${forms.length ? `&words=${encodeURIComponent(forms.join(' '))}` : ''}`;
+}
+
 function row(d) {
   const href = safeUrl(d.url);
   if (!href) return null;
   const q = input.value.trim();
   const li = el('li', 'tape-row');
   const a = el('a');
-  a.href = q && d.meta.transcript ? `${href}#find=${encodeURIComponent(q)}` : href;
+  a.href = q && d.meta.transcript ? findLink(href, q, d) : href;
   const img = el('img');
   img.alt = '';
   img.width = 88; img.height = 66; img.loading = 'lazy';
@@ -189,7 +199,7 @@ async function run() {
   try {
     const sort = sortOption(Boolean(q));
     const opts = sort ? { filters, sort } : { filters };
-    const search = await pagefind.debouncedSearch(q || null, opts, 250);
+    const search = await pagefind.debouncedSearch(straightQuotes(q) || null, opts, 250);
     if (search === null || gen !== searchGen) return; // a newer search took over
     results = search.results;
     shown = 0;
