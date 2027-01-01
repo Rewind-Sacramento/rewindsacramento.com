@@ -3,7 +3,12 @@
 // nodes. Arriving from Search with #find=<query> fills in both and goes to the
 // first that has it.
 (() => {
-  const plain = s => s.toLowerCase().replace(/[‘’]/g, "'");
+  const plain = s => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+
+  // The words to look for. "Words in quotes" stay together as one phrase, and
+  // a quote mark without a partner is ignored.
+  const parseTerms = q => [...plain(q).matchAll(/"([^"]*)"|[^\s"]+/g)]
+    .map(m => (m[1] ?? m[0]).trim().replace(/\s+/g, ' ')).filter(Boolean);
 
   function renderHighlighted(span, raw, terms) {
     if (!terms.length) { span.textContent = raw; return; }
@@ -39,7 +44,7 @@
 
     function apply(query) {
       const q = query.trim();
-      const terms = plain(q).split(/\s+/).filter(Boolean);
+      const terms = parseTerms(q);
       let matched = 0;
       for (const r of rows) {
         const ok = !terms.length || terms.every(t => r.lower.includes(t));
@@ -51,9 +56,10 @@
           r.span.textContent = r.raw;
         }
       }
+      const shown = q.replace(/^["“”]+|["“”]+$/g, '');
       if (!terms.length) status.textContent = defaultStatus;
-      else if (matched === 0) status.textContent = `No ${what} match “${q}”.`;
-      else status.textContent = `Showing ${matched} of ${rows.length} ${what} matching “${q}”.`;
+      else if (matched === 0) status.textContent = `No ${what} match “${shown}”.`;
+      else status.textContent = `Showing ${matched} of ${rows.length} ${what} matching “${shown}”.`;
       return matched;
     }
 
@@ -82,10 +88,18 @@
   try {
     const q = decodeURIComponent(hash.slice(6)).trim().slice(0, 200);
     if (!q) return;
-    const listed = inList && inList(q) > 0;
-    const said = box && inTranscript && inTranscript(q) > 0;
+    let listed = false, said = false;
+    // A phrase can run over two transcript lines, so if neither list has it on
+    // one line, look for its words instead.
+    for (const words of new Set([q, q.replace(/["“”]/g, ' ').trim()])) {
+      if (!words || listed || said) continue;
+      listed = Boolean(inList && inList(words));
+      said = Boolean(box && inTranscript && inTranscript(words));
+    }
     if (said) box.open = true;
     const to = listed ? document.getElementById('on-tape') : said ? box : null;
-    if (to) to.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Not a smooth scroll: browsers cancel one that starts while the page is
+    // still loading, which left visitors at the top.
+    if (to) to.scrollIntoView({ behavior: 'instant', block: 'start' });
   } catch { /* ignore malformed hash */ }
 })();
